@@ -58,6 +58,7 @@ TopbarPanel::TopbarPanel(QObject *parent)
     : DPanel(parent)
 {
     m_windowTracker = new X11WindowTracker(this);
+    m_chromiumTabProvider = new ChromiumTabProvider(m_windowTracker, this);
     m_systemStatus = new SystemStatus(this);
     m_trayClient = new StatusNotifierClient(this);
 
@@ -85,6 +86,7 @@ bool TopbarPanel::init()
     updateClock();
     scheduleNextClockTick();
     m_windowTracker->start();
+    m_chromiumTabProvider->start();
     m_systemStatus->start();
     m_trayClient->start();
 

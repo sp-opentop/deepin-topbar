@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "chrometabprovider.h"
 #include "panel.h"
 #include "statusnotifierclient.h"
 #include "systemstatus.h"
@@ -45,6 +46,7 @@ class TopbarPanel final : public DPanel
     Q_PROPERTY(bool configAvailable READ configAvailable NOTIFY configAvailabilityChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
     Q_PROPERTY(X11WindowTracker *windowTracker READ windowTracker CONSTANT FINAL)
+    Q_PROPERTY(ChromiumTabProvider *chromiumTabProvider READ chromiumTabProvider CONSTANT FINAL)
     Q_PROPERTY(SystemStatus *systemStatus READ systemStatus CONSTANT FINAL)
     Q_PROPERTY(StatusNotifierClient *trayClient READ trayClient CONSTANT FINAL)
 
@@ -82,6 +84,7 @@ public:
     bool configAvailable() const;
     QString version() const { return QStringLiteral(DEEPIN_TOPBAR_VERSION); }
     X11WindowTracker *windowTracker() const { return m_windowTracker; }
+    ChromiumTabProvider *chromiumTabProvider() const { return m_chromiumTabProvider; }
     SystemStatus *systemStatus() const { return m_systemStatus; }
     StatusNotifierClient *trayClient() const { return m_trayClient; }
 
@@ -153,6 +156,7 @@ private:
 
     Dtk::Core::DConfig *m_config = nullptr;
     X11WindowTracker *m_windowTracker = nullptr;
+    ChromiumTabProvider *m_chromiumTabProvider = nullptr;
     SystemStatus *m_systemStatus = nullptr;
     StatusNotifierClient *m_trayClient = nullptr;
     QTimer m_clockTimer;

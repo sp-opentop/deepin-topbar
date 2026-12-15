@@ -13,6 +13,7 @@ find_package(Dtk6 REQUIRED COMPONENTS Core DConfig)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11 xrandr)
+pkg_check_modules(XTST REQUIRED IMPORTED_TARGET xtst)
 
 add_library(dde-topbar SHARED
     src/topbarpanel.h
@@ -23,6 +24,11 @@ add_library(dde-topbar SHARED
     src/systemactions.cpp
     src/x11windowtracker.h
     src/x11windowtracker.cpp
+    src/chromesessionparser.h
+    src/chromesessionparser.cpp
+    src/chrometabprovider.h
+    src/chrometabprovider.cpp
+    src/chromeshortcutplanner.h
     src/systemstatus.h
     src/systemstatus.cpp
     src/statusnotifierclient.h
@@ -52,6 +58,7 @@ target_link_libraries(dde-topbar PRIVATE
     Qt6::Quick
     PkgConfig::XCB
     PkgConfig::X11
+    PkgConfig::XTST
 )
 
 dtk_add_config_meta_files(
@@ -73,6 +80,27 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test-lunarcalendar PRIVATE Qt6::Core)
     add_test(NAME lunarcalendar COMMAND test-lunarcalendar)
+
+    add_executable(test-chromesessionparser
+        tests/test_chromesessionparser.cpp
+        src/chromesessionparser.cpp
+        src/chromesessionparser.h
+    )
+    target_include_directories(test-chromesessionparser PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(test-chromesessionparser PRIVATE Qt6::Core)
+    add_test(NAME chromesessionparser COMMAND test-chromesessionparser)
+
+    add_executable(test-chromeshortcut
+        tests/test_chromeshortcut.cpp
+        src/chromeshortcutplanner.h
+    )
+    target_include_directories(test-chromeshortcut PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(test-chromeshortcut PRIVATE Qt6::Core)
+    add_test(NAME chromeshortcut COMMAND test-chromeshortcut)
 
     add_executable(test-x11screenmetrics
         tests/test_x11screenmetrics.cpp

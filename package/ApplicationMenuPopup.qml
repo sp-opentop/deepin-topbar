@@ -7,6 +7,9 @@ PanelPopup {
     property var activeWindow: ({})
     property var windows: []
     property var expandedGroups: ({})
+    readonly property var browserTabWindows: Applet.chromiumTabProvider
+                                             ? Applet.chromiumTabProvider.windows
+                                             : []
 
     readonly property bool hasActiveWindow: activeWindow
                                              && activeWindow.id !== undefined
@@ -29,13 +32,15 @@ PanelPopup {
                                                     : Qt.rgba(0, 0, 0, 0.12)
     readonly property color rowActiveColor: darkTheme ? Qt.rgba(0.23, 0.51, 0.96, 0.22)
                                                       : Qt.rgba(0.23, 0.51, 0.96, 0.12)
-    readonly property var groupedWindows: root.groupWindows(root.windows)
+    readonly property var groupedWindows: root.groupWindows(root.windows,
+                                                              root.browserTabWindows)
     readonly property var displayRows: root.buildDisplayRows(root.groupedWindows,
                                                                root.expandedGroups)
     readonly property real windowListHeight: {
         let height = 0
         for (let i = 0; i < displayRows.length; ++i) {
-            height += displayRows[i].type === "group" ? 42 : 34
+            height += Number(displayRows[i].height
+                             || (displayRows[i].type === "group" ? 42 : 34))
             if (i > 0)
                 height += 1
         }
@@ -47,8 +52,15 @@ PanelPopup {
     windowTitle: "dde-shell/topbar-application-menu"
 
     onPopupVisibleChanged: {
-        if (!popupVisible)
+        if (popupVisible) {
+            if (Applet.chromiumTabProvider)
+                Applet.chromiumTabProvider.refresh()
+        } else {
             expandedGroups = ({})
+            Qt.callLater(function() {
+                windowList.contentY = 0
+            })
+        }
     }
 
     function groupKeyForWindow(item) {
@@ -58,8 +70,17 @@ PanelPopup {
         return name.length > 0 ? name.toLowerCase() : "unknown"
     }
 
-    function groupWindows(windowItems) {
+    function groupWindows(windowItems, browserWindows) {
         const items = windowItems || []
+        const browserItems = browserWindows || []
+        const browserByX11 = Object.create(null)
+        for (let i = 0; i < browserItems.length; ++i) {
+            const browserWindow = browserItems[i]
+            if (!browserWindow || !browserWindow.x11WindowId)
+                continue
+            browserByX11[String(browserWindow.x11WindowId)] = browserWindow
+        }
+
         const groups = []
         const byKey = Object.create(null)
         for (let i = 0; i < items.length; ++i) {
@@ -75,12 +96,27 @@ PanelPopup {
                     icon: String(item.icon || ""),
                     windows: [],
                     count: 0,
+                    browserTabCount: 0,
                     active: false
                 }
                 byKey[key] = group
                 groups.push(group)
             }
-            group.windows.push(item)
+
+            const browserWindow = browserByX11[String(item.id)] || null
+            let windowItem = item
+            if (browserWindow) {
+                windowItem = {}
+                for (const property in item) {
+                    if (Object.prototype.hasOwnProperty.call(item, property))
+                        windowItem[property] = item[property]
+                }
+                windowItem.browserWindow = browserWindow
+                const tabCount = Number(browserWindow.tabCount
+                                        || (browserWindow.tabs ? browserWindow.tabs.length : 0))
+                group.browserTabCount += tabCount
+            }
+            group.windows.push(windowItem)
             group.count += 1
             if (item.active)
                 group.active = true
@@ -130,16 +166,22 @@ PanelPopup {
                 appName: group.appName,
                 icon: group.icon,
                 count: group.count,
+                browserTabCount: group.browserTabCount,
                 active: group.active,
-                expanded: expanded
+                expanded: expanded,
+                height: 42
             })
             if (!expanded)
                 continue
             for (let j = 0; j < group.windows.length; ++j) {
                 const item = group.windows[j]
+                const browserWindow = item.browserWindow || null
+                const tabCount = browserWindow ? Number(browserWindow.tabCount || 0) : 0
                 const statusParts = []
                 if (item.active)
                     statusParts.push("当前窗口")
+                if (tabCount > 0)
+                    statusParts.push(tabCount + " 个标签页")
                 if (item.minimized)
                     statusParts.push("已最小化")
                 if (item.demandsAttention)
@@ -153,8 +195,36 @@ PanelPopup {
                     status: statusParts.join(" · "),
                     active: !!item.active,
                     minimized: !!item.minimized,
-                    demandsAttention: !!item.demandsAttention
+                    demandsAttention: !!item.demandsAttention,
+                    tabCount: tabCount,
+                    height: 34
                 })
+                if (!browserWindow || !browserWindow.tabs)
+                    continue
+                const tabs = browserWindow.tabs
+                for (let k = 0; k < tabs.length; ++k) {
+                    const tab = tabs[k]
+                    if (!tab)
+                        continue
+                    rows.push({
+                        type: "tab",
+                        key: group.key + ":" + String(item.id),
+                        windowId: item.id,
+                        windowActive: !!item.active,
+                        tabId: tab.id,
+                        title: tab.title && String(tab.title).length > 0
+                               ? String(tab.title) : "新标签页",
+                        appName: group.appName,
+                        icon: "",
+                        count: 0,
+                        browserTabCount: 0,
+                        expanded: false,
+                        selected: !!tab.selected,
+                        pinned: !!tab.pinned,
+                        active: !!item.active && !!tab.selected,
+                        height: 32
+                    })
+                }
             }
         }
         return rows
@@ -367,7 +437,8 @@ PanelPopup {
                     id: listRow
                     required property var modelData
                     width: windowList.width
-                    height: modelData.type === "group" ? 42 : 34
+                    height: Number(modelData.height
+                                   || (modelData.type === "group" ? 42 : 34))
 
                     Rectangle {
                         id: groupRow
@@ -449,6 +520,9 @@ PanelPopup {
                             Text {
                                 width: parent.width
                                 text: listRow.modelData.count + " 个窗口"
+                                      + (listRow.modelData.browserTabCount > 0
+                                         ? " · " + listRow.modelData.browserTabCount + " 个标签页"
+                                         : "")
                                       + (listRow.modelData.active ? " · 当前应用" : "")
                                 color: root.mutedText
                                 font.pixelSize: 9
@@ -541,6 +615,66 @@ PanelPopup {
                             onClicked: {
                                 Applet.windowTracker.activateWindow(listRow.modelData.id)
                                 root.close()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: tabRow
+                        visible: listRow.modelData.type === "tab"
+                        anchors.fill: parent
+                        radius: 6
+                        color: listRow.modelData.active
+                               ? root.rowActiveColor
+                               : (tabMouse.containsMouse ? root.hoverColor : "transparent")
+
+                        Behavior on color {
+                            ColorAnimation { duration: 80 }
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 44
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: listRow.modelData.selected ? 6 : 4
+                            height: width
+                            radius: width / 2
+                            color: listRow.modelData.selected
+                                   ? root.accentColor
+                                   : (root.darkTheme ? Qt.rgba(1, 1, 1, 0.28)
+                                                     : Qt.rgba(0, 0, 0, 0.22))
+                        }
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 57
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: String(listRow.modelData.title || "新标签页")
+                            color: root.primaryText
+                            font.pixelSize: 11
+                            font.bold: !!listRow.modelData.selected
+                            elide: Text.ElideRight
+                        }
+
+                        MouseArea {
+                            id: tabMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (listRow.modelData.windowId) {
+                                    if (Applet.chromiumTabProvider) {
+                                        Applet.chromiumTabProvider.activateTab(
+                                            listRow.modelData.windowId,
+                                            listRow.modelData.tabId)
+                                    } else {
+                                        Applet.windowTracker.activateWindow(
+                                            listRow.modelData.windowId)
+                                    }
+                                    root.close()
+                                }
                             }
                         }
                     }

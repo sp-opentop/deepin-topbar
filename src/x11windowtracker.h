@@ -35,6 +35,7 @@ public:
     bool available() const { return m_connection != nullptr; }
     QVariantMap activeWindow() const { return m_activeWindow; }
     QVariantList windows() const { return m_windows; }
+    qulonglong currentActiveWindowId() const;
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool activateWindow(qulonglong windowId);

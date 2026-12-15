@@ -8,7 +8,7 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
 
 - **多显示器**：每个显示器都拥有独立顶栏，菜单和弹层在触发它的显示器内显示；显示器热插拔后自动适配。
 - **启动器与系统菜单**：点击左上角启动器按钮，可打开系统控制中心、顶栏设置、关于、锁屏和电源菜单。
-- **应用与窗口管理**：显示当前活动应用，按应用聚合所有打开的窗口；支持聚焦、最小化、最大化/还原和关闭窗口。
+- **应用与窗口管理**：显示当前活动应用，按应用聚合所有打开的窗口；Chrome/Chromium 等浏览器窗口可展开显示全部标签页，点击标签页会聚焦对应窗口并切换到指定标签页；支持聚焦、最小化、最大化/还原和关闭窗口。
 - **应用托盘**：显示系统托盘应用图标和输入法状态，支持左键、右键、中键和滚轮操作，支持拖动排序及收起/展开。
 - **系统状态**：显示网络、蓝牙、音量、电池、搜索、通知中心和控制中心；点击状态图标可查看详情或执行快捷操作。
 - **日历与时间**：显示日期和时间，点击可打开月历，支持农历、节日信息和月份切换。
@@ -24,6 +24,7 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
   - 上方提供聚焦/显示、最小化、最大化/还原和关闭当前窗口。
   - 「打开的应用」按应用聚合窗口，点击应用左侧箭头可展开或收起窗口列表。
   - 点击窗口可切换到对应窗口，点击窗口右侧 `×` 可直接关闭；展开或收起时列表会保持当前滚动位置。
+  - Chrome/Chromium 等浏览器窗口会显示全部标签页，点击标签页会聚焦对应窗口并切换到该标签页（需要 X11 XTEST 扩展）。
 
 ### 右侧托盘与状态区
 
@@ -50,7 +51,7 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
 - Deepin 25 / UOS v25
 - DDE Shell 2.x 及以上版本
 - X11 桌面会话
-- Qt 6、DTK6、DDE Shell 开发包及 X11/XCB/XRandR 开发包
+- Qt 6、DTK6、DDE Shell 开发包及 X11/XCB/XRandR/XTest 开发包
 
 在 Deepin 25 / UOS v25 上安装构建依赖：
 
@@ -58,7 +59,7 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
 sudo apt update
 sudo apt install -y \
   cmake g++ pkg-config \
-  libxcb1-dev libx11-dev libxrandr-dev \
+  libxcb1-dev libx11-dev libxrandr-dev libxtst-dev \
   libdde-shell-dev libdtk6core-dev libdtk6declarative-dev \
   qt6-base-dev qt6-declarative-dev
 ```

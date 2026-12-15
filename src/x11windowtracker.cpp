@@ -352,6 +352,11 @@ xcb_window_t X11WindowTracker::activeWindowId() const
     return static_cast<xcb_window_t>(propertyUint32(m_root, m_atomActiveWindow));
 }
 
+qulonglong X11WindowTracker::currentActiveWindowId() const
+{
+    return static_cast<qulonglong>(activeWindowId());
+}
+
 int X11WindowTracker::windowPid(xcb_window_t window) const
 {
     return static_cast<int>(propertyUint32(window, m_atomWmPid));
