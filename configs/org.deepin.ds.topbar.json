@@ -1,0 +1,134 @@
+{
+    "magic": "dsg.config.meta",
+    "version": "1.0",
+    "contents": {
+        "height": {
+            "value": 26,
+            "serial": 0,
+            "flags": [],
+            "name": "Panel height",
+            "name[zh_CN]": "顶栏高度",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "color": {
+            "value": "#111318",
+            "serial": 0,
+            "flags": [],
+            "name": "Background color",
+            "name[zh_CN]": "背景颜色",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "opacity": {
+            "value": 0.82,
+            "serial": 0,
+            "flags": [],
+            "name": "Background opacity",
+            "name[zh_CN]": "背景不透明度",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "fontSize": {
+            "value": 12,
+            "serial": 0,
+            "flags": [],
+            "name": "Clock font size",
+            "name[zh_CN]": "时间字号",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "showDate": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Show date",
+            "name[zh_CN]": "显示日期",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "showWeekday": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Show weekday",
+            "name[zh_CN]": "显示星期",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "showSeconds": {
+            "value": false,
+            "serial": 0,
+            "flags": [],
+            "name": "Show seconds",
+            "name[zh_CN]": "精确到秒",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "clock24Hour": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Use 24-hour clock",
+            "name[zh_CN]": "使用 24 小时制",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "edge": {
+            "value": "top",
+            "serial": 0,
+            "flags": [],
+            "name": "Panel edge",
+            "name[zh_CN]": "顶栏停靠位置",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "reserveSpace": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Reserve screen work area",
+            "name[zh_CN]": "预留屏幕工作区",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "autoHide": {
+            "value": false,
+            "serial": 0,
+            "flags": [],
+            "name": "Auto hide",
+            "name[zh_CN]": "自动隐藏",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "trayCollapsed": {
+            "value": false,
+            "serial": 0,
+            "flags": [],
+            "name": "Collapse right-side tray icons",
+            "name[zh_CN]": "收起右侧应用图标",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "trayOrder": {
+            "value": [],
+            "serial": 0,
+            "flags": [],
+            "name": "Tray icon order",
+            "name[zh_CN]": "应用托盘图标顺序",
+            "description": "Ordered list of tray item keys; items after trayResidentCount are collapsible",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "trayResidentCount": {
+            "value": 3,
+            "serial": 0,
+            "flags": [],
+            "name": "Resident tray icon count",
+            "name[zh_CN]": "常驻应用图标数量",
+            "description": "Number of leading tray items placed to the left of the collapse arrow",
+            "permissions": "readwrite",
+            "visibility": "public"
+        }
+    }
+}

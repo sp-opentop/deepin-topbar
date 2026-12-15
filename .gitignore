@@ -1,0 +1,8 @@
+/build/
+/build-*/
+/dist/
+/.cache/
+*.user
+*.swp
+*~
+.DS_Store
