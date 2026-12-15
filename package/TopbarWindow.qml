@@ -936,7 +936,7 @@ Window {
                             text: Applet.dateText
                             color: root.foreground
                             opacity: 0.84
-                            renderType: Text.NativeRendering
+                            renderType: Text.QtRendering
                             font.family: root.systemFontFamily
                             font.pixelSize: root.clockFontSize
                             font.weight: root.clockFontWeight
@@ -946,7 +946,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Applet.timeText
                             color: root.foreground
-                            renderType: Text.NativeRendering
+                            renderType: Text.QtRendering
                             font.family: root.systemFontFamily
                             font.pixelSize: root.clockFontSize
                             font.weight: root.clockFontWeight
