@@ -928,6 +928,8 @@ Window {
                     Row {
                         id: clockRow
                         anchors.centerIn: parent
+                        // Hardware curve rendering keeps enlarged digits smooth
+                        // at fractional DPI and avoids RGB subpixel fringes.
                         spacing: Math.max(5, Math.min(10, Math.round(root.controlHeight * 5 / 24)))
 
                         Text {
@@ -936,7 +938,7 @@ Window {
                             text: Applet.dateText
                             color: root.foreground
                             opacity: 0.84
-                            renderType: Text.QtRendering
+                            renderType: Text.CurveRendering
                             font.family: root.systemFontFamily
                             font.pixelSize: root.clockFontSize
                             font.weight: root.clockFontWeight
@@ -946,7 +948,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Applet.timeText
                             color: root.foreground
-                            renderType: Text.QtRendering
+                            renderType: Text.CurveRendering
                             font.family: root.systemFontFamily
                             font.pixelSize: root.clockFontSize
                             font.weight: root.clockFontWeight
