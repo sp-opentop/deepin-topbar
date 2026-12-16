@@ -6,7 +6,7 @@ PanelPopup {
 
     readonly property bool darkTheme: Applet.foregroundColor === "#ffffff"
     readonly property color primaryText: Applet.foregroundColor
-    readonly property color mutedText: darkTheme ? "#aeb8ca" : "#5d6675"
+    readonly property color mutedText: darkTheme ? "#c8d1df" : "#5d6675"
     readonly property color hoverColor: darkTheme ? Qt.rgba(1, 1, 1, 0.11)
                                                   : Qt.rgba(0, 0, 0, 0.07)
 

@@ -9,7 +9,7 @@ PanelPopup {
 
     readonly property bool darkTheme: Applet.foregroundColor === "#ffffff"
     readonly property color primaryText: Applet.foregroundColor
-    readonly property color mutedText: darkTheme ? "#aeb8ca" : "#5d6675"
+    readonly property color mutedText: darkTheme ? "#c8d1df" : "#5d6675"
     readonly property color accentColor: "#3b82f6"
     readonly property color dividerColor: darkTheme ? Qt.rgba(1, 1, 1, 0.10)
                                                     : Qt.rgba(0, 0, 0, 0.08)
@@ -21,6 +21,8 @@ PanelPopup {
                                                        : Qt.rgba(0, 0, 0, 0.05)
     readonly property color trackColor: darkTheme ? Qt.rgba(1, 1, 1, 0.22)
                                                   : Qt.rgba(0, 0, 0, 0.16)
+    readonly property bool dockAppearanceActive: !!Applet.syncDockAppearance
+                                                 && Applet.systemOpacityAvailable
 
     width: 440
     height: Math.max(360, Math.min(620, Screen.desktopAvailableHeight - 48))
@@ -103,7 +105,35 @@ PanelPopup {
                 bottomPadding: 2
             }
 
+            SettingSwitch {
+                width: parent.width
+                label: "跟随 Dock 透明度与配色（blendColor）"
+                checked: !!Applet.syncDockAppearance
+                labelColor: root.primaryText
+                accentColor: root.accentColor
+                trackOffColor: root.trackColor
+                hoverColor: root.hoverColor
+                onToggled: function(enabled) { Applet.syncDockAppearance = enabled }
+            }
+
+            Text {
+                visible: !!Applet.syncDockAppearance
+                width: parent.width
+                leftPadding: 6
+                rightPadding: 6
+                text: Applet.systemOpacityAvailable
+                      ? "Dock 透明度 " + Math.round(Applet.systemOpacity * 100)
+                        + "% → 顶栏 " + Math.round(Applet.effectiveOpacity * 100)
+                        + "%（低透明度自动保底，保证文字清晰）"
+                      : "暂未取得系统外观服务，暂时使用顶栏自己的透明度。"
+                color: root.mutedText
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+                bottomPadding: 2
+            }
+
             Item {
+                visible: !root.dockAppearanceActive
                 width: parent.width
                 height: 36
 
@@ -207,6 +237,7 @@ PanelPopup {
             }
 
             SettingSlider {
+                visible: !root.dockAppearanceActive
                 width: parent.width
                 label: "背景不透明度"
                 from: 15
@@ -218,6 +249,18 @@ PanelPopup {
                 accentColor: root.accentColor
                 handleColor: "#ffffff"
                 onValueEdited: function(value) { Applet.opacity = Math.max(0.15, Math.min(1.0, value / 100.0)) }
+            }
+
+            Text {
+                visible: !root.dockAppearanceActive && Applet.opacity < 0.66
+                width: parent.width
+                leftPadding: 6
+                rightPadding: 6
+                text: "低透明度会自动增加玻璃底衬，保证文字清晰。"
+                color: root.mutedText
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+                bottomPadding: 2
             }
 
             SettingSwitch {

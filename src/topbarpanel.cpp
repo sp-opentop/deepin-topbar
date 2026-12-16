@@ -10,8 +10,13 @@
 #include "pluginfactory.h"
 
 #include <DConfig>
+#include <DGuiApplicationHelper>
 
 #include <QColor>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QDateTime>
 #include <QDebug>
 #include <QMetaType>
@@ -19,6 +24,7 @@
 #include <QTime>
 
 using Dtk::Core::DConfig;
+DGUI_USE_NAMESPACE
 
 namespace {
 
@@ -32,9 +38,25 @@ constexpr qreal kDefaultOpacity = 0.82;
 constexpr qreal kMinOpacity = 0.15;
 constexpr qreal kMaxOpacity = 1.0;
 constexpr auto kDefaultColor = "#111318";
+constexpr qreal kMinDockOpacity = 0.2;
+constexpr qreal kReadableTopbarOpacity = 0.66;
 
 constexpr auto kConfigAppId = "org.deepin.dde.shell";
 constexpr auto kConfigId = "org.deepin.ds.topbar";
+constexpr auto kAppearanceService = "org.deepin.dde.Appearance1";
+constexpr auto kAppearancePath = "/org/deepin/dde/Appearance1";
+constexpr auto kAppearanceInterface = "org.deepin.dde.Appearance1";
+constexpr auto kDBusPropertiesInterface = "org.freedesktop.DBus.Properties";
+
+qreal dbusNumber(const QVariant &value)
+{
+    QVariant scalar = value;
+    if (scalar.typeId() == qMetaTypeId<QDBusVariant>())
+        scalar = scalar.value<QDBusVariant>().variant();
+    bool ok = false;
+    const qreal number = scalar.toDouble(&ok);
+    return ok ? number : -1.0;
+}
 
 QStringList stringListFromVariant(const QVariant &value)
 {
@@ -82,6 +104,7 @@ bool TopbarPanel::init()
     DPanel::init();
 
     loadConfig();
+    initAppearanceTracking();
     updateClock();
     scheduleNextClockTick();
     m_windowTracker->start();
@@ -103,13 +126,160 @@ bool TopbarPanel::init()
 
 QString TopbarPanel::foregroundColor() const
 {
+    return materialThemeDark() ? QStringLiteral("#ffffff") : QStringLiteral("#1b1c22");
+}
+
+bool TopbarPanel::materialThemeDark() const
+{
+    if (m_syncDockAppearance && m_systemThemeKnown)
+        return m_systemDarkTheme;
+
     const QColor color(m_backgroundColor);
     if (!color.isValid())
-        return QStringLiteral("#ffffff");
+        return true;
     const qreal luminance = 0.2126 * color.redF()
                           + 0.7152 * color.greenF()
                           + 0.0722 * color.blueF();
-    return luminance < 0.55 ? QStringLiteral("#ffffff") : QStringLiteral("#1b1c22");
+    return luminance < 0.55;
+}
+
+QColor TopbarPanel::effectiveBackgroundColor() const
+{
+    if (!m_syncDockAppearance)
+        return QColor(m_backgroundColor);
+
+    // Match the light/dark substrate used by Dock's StyledBehindWindowBlur
+    // blendColor, while keeping the top bar's foreground readable.
+    return materialThemeDark() ? QColor(10, 10, 10)
+                               : QColor(235, 235, 235);
+}
+
+qreal TopbarPanel::effectiveOpacity() const
+{
+    if (m_syncDockAppearance && m_systemOpacityAvailable)
+        return mapDockOpacity(m_systemOpacity);
+    return m_opacity;
+}
+
+qreal TopbarPanel::mapDockOpacity(qreal opacity)
+{
+    // Dock exposes a 0.2..1.0 range through the appearance applet. Keep the
+    // Topbar above the same readability floor used by GlassSurface so white
+    // text remains legible over bright windows, while still following every
+    // change made to Dock's transparency slider.
+    const qreal normalized = qBound<qreal>(
+        0.0, (opacity - kMinDockOpacity) / (1.0 - kMinDockOpacity), 1.0);
+    return kReadableTopbarOpacity
+         + (1.0 - kReadableTopbarOpacity) * normalized;
+}
+
+void TopbarPanel::initAppearanceTracking()
+{
+    refreshSystemTheme();
+    if (auto *helper = DGuiApplicationHelper::instance()) {
+        connect(helper, &DGuiApplicationHelper::themeTypeChanged, this,
+                [this](DGuiApplicationHelper::ColorType) { refreshSystemTheme(); });
+    }
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        updateSystemOpacity(-1.0);
+        return;
+    }
+
+    auto *watcher = new QDBusServiceWatcher(
+        QString::fromLatin1(kAppearanceService), bus,
+        QDBusServiceWatcher::WatchForRegistration
+            | QDBusServiceWatcher::WatchForUnregistration,
+        this);
+    connect(watcher, &QDBusServiceWatcher::serviceRegistered, this,
+            [this](const QString &) { refreshSystemAppearance(); });
+    connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this,
+            [this](const QString &) { updateSystemOpacity(-1.0); });
+
+    const bool connected = bus.connect(
+        QString(), QString::fromLatin1(kAppearancePath),
+        QString::fromLatin1(kDBusPropertiesInterface),
+        QStringLiteral("PropertiesChanged"), QStringLiteral("sa{sv}as"),
+        this, SLOT(onAppearancePropertiesChanged(QString,QVariantMap,QStringList)));
+    if (!connected)
+        qWarning() << "TopbarPanel: failed to watch Appearance opacity changes";
+
+    refreshSystemAppearance();
+}
+
+void TopbarPanel::refreshSystemAppearance()
+{
+    QDBusMessage request = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kAppearanceService),
+        QString::fromLatin1(kAppearancePath),
+        QString::fromLatin1(kDBusPropertiesInterface),
+        QStringLiteral("Get"));
+    request << QString::fromLatin1(kAppearanceInterface) << QStringLiteral("Opacity");
+
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(
+        request, QDBus::Block, 1000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        updateSystemOpacity(-1.0);
+        return;
+    }
+    updateSystemOpacity(dbusNumber(reply.arguments().constFirst()));
+}
+
+void TopbarPanel::updateSystemOpacity(qreal opacity)
+{
+    const bool available = opacity >= 0.0;
+    const qreal normalized = available
+        ? qBound(kMinDockOpacity, opacity, 1.0)
+        : -1.0;
+    if (m_systemOpacityAvailable == available
+        && (!available || qFuzzyCompare(m_systemOpacity, normalized))) {
+        return;
+    }
+
+    const qreal previousEffective = effectiveOpacity();
+    m_systemOpacity = normalized;
+    m_systemOpacityAvailable = available;
+    Q_EMIT systemOpacityChanged();
+    if (m_syncDockAppearance && !qFuzzyCompare(previousEffective, effectiveOpacity()))
+        Q_EMIT effectiveOpacityChanged();
+}
+
+void TopbarPanel::refreshSystemTheme()
+{
+    auto *helper = DGuiApplicationHelper::instance();
+    if (!helper)
+        return;
+
+    const auto type = helper->themeType();
+    const bool known = type == DGuiApplicationHelper::LightType
+                    || type == DGuiApplicationHelper::DarkType;
+    const bool dark = type == DGuiApplicationHelper::DarkType;
+    if (m_systemThemeKnown == known && m_systemDarkTheme == dark)
+        return;
+
+    m_systemThemeKnown = known;
+    m_systemDarkTheme = dark;
+    if (m_syncDockAppearance) {
+        Q_EMIT foregroundColorChanged();
+        Q_EMIT effectiveAppearanceChanged();
+    }
+}
+
+void TopbarPanel::onAppearancePropertiesChanged(
+    const QString &interfaceName,
+    const QVariantMap &changedProperties,
+    const QStringList &invalidatedProperties)
+{
+    if (interfaceName != QLatin1String(kAppearanceInterface))
+        return;
+
+    const QString opacityKey = QStringLiteral("Opacity");
+    if (changedProperties.contains(opacityKey)) {
+        updateSystemOpacity(dbusNumber(changedProperties.value(opacityKey)));
+    } else if (invalidatedProperties.contains(opacityKey)) {
+        refreshSystemAppearance();
+    }
 }
 
 bool TopbarPanel::configAvailable() const
@@ -172,6 +342,11 @@ void TopbarPanel::loadConfig()
     const int storedHeight = read("height", kDefaultPanelHeight).toInt();
     const QString storedColor = read("color", QString::fromLatin1(kDefaultColor)).toString();
     const qreal storedOpacity = read("opacity", kDefaultOpacity).toDouble();
+    const bool syncDockConfigAvailable = m_config && m_config->isValid()
+        && m_config->keyList().contains(QStringLiteral("syncDockAppearance"));
+    const bool storedSyncDockAppearance = syncDockConfigAvailable
+        ? read("syncDockAppearance", true).toBool()
+        : true;
     const bool storedGlassEffect = read("glassEffect", true).toBool();
     const int storedFontSize = read("fontSize", kDefaultFontSize).toInt();
     const bool storedShowSeconds = read("showSeconds", false).toBool();
@@ -185,6 +360,7 @@ void TopbarPanel::loadConfig()
     setPanelHeight(storedHeight);
     setBackgroundColor(storedColor);
     setOpacity(storedOpacity);
+    setSyncDockAppearance(storedSyncDockAppearance);
     setGlassEffect(storedGlassEffect);
     setFontSize(storedFontSize);
     setShowDate(read("showDate", true).toBool());
@@ -216,6 +392,7 @@ void TopbarPanel::applyDefaults()
     setPanelHeight(kDefaultPanelHeight);
     setBackgroundColor(QString::fromLatin1(kDefaultColor));
     setOpacity(kDefaultOpacity);
+    setSyncDockAppearance(true);
     setGlassEffect(true);
     setFontSize(kDefaultFontSize);
     setShowDate(true);
@@ -258,6 +435,8 @@ void TopbarPanel::queueConfigWrite(const QString &key, const QVariant &value)
 {
     if (m_loadingConfig || !m_config || !m_config->isValid())
         return;
+    if (!m_config->keyList().contains(key))
+        return;
     m_pendingConfig.insert(key, value);
     m_configSaveTimer.start();
 }
@@ -290,6 +469,8 @@ void TopbarPanel::onConfigValueChanged(const QString &key)
         setBackgroundColor(value.toString());
     else if (key == QStringLiteral("opacity"))
         setOpacity(value.toDouble());
+    else if (key == QStringLiteral("syncDockAppearance"))
+        setSyncDockAppearance(value.toBool());
     else if (key == QStringLiteral("glassEffect"))
         setGlassEffect(value.toBool());
     else if (key == QStringLiteral("fontSize"))
@@ -329,9 +510,15 @@ void TopbarPanel::setBackgroundColor(const QString &value)
     const QString normalized = normalizeColor(value);
     if (m_backgroundColor == normalized)
         return;
+
+    const bool previousDark = materialThemeDark();
+    const QColor previousEffective = effectiveBackgroundColor();
     m_backgroundColor = normalized;
     Q_EMIT backgroundColorChanged();
-    Q_EMIT foregroundColorChanged();
+    if (previousDark != materialThemeDark())
+        Q_EMIT foregroundColorChanged();
+    if (previousEffective != effectiveBackgroundColor())
+        Q_EMIT effectiveAppearanceChanged();
     queueConfigWrite(QStringLiteral("color"), normalized);
 }
 
@@ -340,9 +527,32 @@ void TopbarPanel::setOpacity(qreal value)
     value = qBound(kMinOpacity, value, kMaxOpacity);
     if (qFuzzyCompare(m_opacity, value))
         return;
+
+    const qreal previousEffective = effectiveOpacity();
     m_opacity = value;
     Q_EMIT opacityChanged();
+    if (!qFuzzyCompare(previousEffective, effectiveOpacity()))
+        Q_EMIT effectiveOpacityChanged();
     queueConfigWrite(QStringLiteral("opacity"), value);
+}
+
+void TopbarPanel::setSyncDockAppearance(bool value)
+{
+    if (m_syncDockAppearance == value)
+        return;
+
+    const bool previousDark = materialThemeDark();
+    const QColor previousColor = effectiveBackgroundColor();
+    const qreal previousOpacity = effectiveOpacity();
+    m_syncDockAppearance = value;
+    Q_EMIT syncDockAppearanceChanged();
+    if (previousDark != materialThemeDark())
+        Q_EMIT foregroundColorChanged();
+    if (previousColor != effectiveBackgroundColor())
+        Q_EMIT effectiveAppearanceChanged();
+    if (!qFuzzyCompare(previousOpacity, effectiveOpacity()))
+        Q_EMIT effectiveOpacityChanged();
+    queueConfigWrite(QStringLiteral("syncDockAppearance"), value);
 }
 
 void TopbarPanel::setGlassEffect(bool value)
@@ -593,6 +803,8 @@ void TopbarPanel::restoreDefaults()
         m_config->setValue(QStringLiteral("height"), m_panelHeight);
         m_config->setValue(QStringLiteral("color"), m_backgroundColor);
         m_config->setValue(QStringLiteral("opacity"), m_opacity);
+        if (m_config->keyList().contains(QStringLiteral("syncDockAppearance")))
+            m_config->setValue(QStringLiteral("syncDockAppearance"), m_syncDockAppearance);
         m_config->setValue(QStringLiteral("glassEffect"), m_glassEffect);
         m_config->setValue(QStringLiteral("fontSize"), m_fontSize);
         m_config->setValue(QStringLiteral("showDate"), m_showDate);

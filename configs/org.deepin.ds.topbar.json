@@ -29,6 +29,17 @@
             "permissions": "readwrite",
             "visibility": "public"
         },
+        "syncDockAppearance": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Sync with Dock appearance",
+            "name[zh_CN]": "跟随 Dock 透明度与配色",
+            "description": "Use the shared DDE appearance opacity and Dock blendColor substrate, mapped to a readable top bar opacity",
+            "description[zh_CN]": "使用系统外观透明度和 Dock blendColor 基底，并映射到可读的顶栏透明度",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
         "glassEffect": {
             "value": true,
             "serial": 0,

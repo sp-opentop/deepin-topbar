@@ -9,7 +9,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(DDEShell REQUIRED)
-find_package(Dtk6 REQUIRED COMPONENTS Core DConfig)
+find_package(Dtk6 REQUIRED COMPONENTS Core DConfig Gui)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11 xrandr)
@@ -51,6 +51,7 @@ target_compile_definitions(dde-topbar PRIVATE
 target_link_libraries(dde-topbar PRIVATE
     Dde::Shell
     Dtk6::Core
+    Dtk6::Gui
     Qt6::Core
     Qt6::DBus
     Qt6::Gui

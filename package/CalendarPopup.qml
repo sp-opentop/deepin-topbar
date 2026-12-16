@@ -17,7 +17,7 @@ PanelPopup {
     readonly property int rowCount: Math.max(1, Math.ceil(cells.length / 7))
     readonly property bool darkTheme: Applet.foregroundColor === "#ffffff"
     readonly property color primaryText: Applet.foregroundColor
-    readonly property color mutedText: darkTheme ? "#aeb8ca" : "#5d6675"
+    readonly property color mutedText: darkTheme ? "#c8d1df" : "#5d6675"
     readonly property color accentColor: "#3b82f6"
     readonly property color festivalColor: "#ff9d5c"
     readonly property color hoverColor: darkTheme ? Qt.rgba(1, 1, 1, 0.10)

@@ -12,7 +12,7 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
 - **应用托盘**：显示系统托盘应用图标和输入法状态，支持左键、右键、中键和滚轮操作，支持拖动排序及收起/展开。
 - **系统状态**：显示网络、蓝牙、音量、电池、搜索、通知中心和控制中心；点击状态图标可查看详情或执行快捷操作。
 - **日历与时间**：显示日期和时间，点击可打开月历，支持农历、节日信息和月份切换。
-- **外观设置**：支持 macOS 风格的液态玻璃效果，通过 KWin 背景模糊、半透明渐变和边缘高光呈现玻璃质感，可独立开关；同时可调整顶栏高度（默认 30 px）、背景颜色、不透明度、时间字号、日期/星期/秒显示、24 小时制、工作区预留和自动隐藏。
+- **外观设置**：支持 macOS 风格的液态玻璃效果，通过 KWin 背景模糊、半透明渐变和边缘高光呈现玻璃质感，可独立开关；可跟随 Dock 的系统透明度和 blendColor 基底，也可切换为独立配色与透明度。同时可调整顶栏高度（默认 30 px）、背景颜色、时间字号、日期/星期/秒显示、24 小时制、工作区预留和自动隐藏。
 - **自适应**：顶栏图标和控件随高度自动缩放，日期时间字体跟随系统字体；设置会同步到所有显示器，系统安装后自动保存。
 
 ## 使用说明
@@ -38,7 +38,8 @@ Deepin 顶栏是一款运行在 DDE Shell 上的 X11 桌面顶栏，采用 macOS
 
 从左上角启动器菜单进入「顶栏设置…」，可以调整：
 
-- 顶栏高度（默认 30 px）、背景颜色、背景不透明度和液态玻璃效果
+- 是否跟随 Dock 的透明度与 blendColor 配色；关闭后可使用独立的背景颜色和背景不透明度
+- 顶栏高度（默认 30 px）和液态玻璃效果
 - 时间字号、是否显示日期、星期和秒、是否使用 24 小时制
 - 是否预留屏幕工作区、是否自动隐藏
 - 恢复默认设置
@@ -59,7 +60,7 @@ sudo apt update
 sudo apt install -y \
   cmake g++ pkg-config \
   libxcb1-dev libx11-dev libxrandr-dev libxtst-dev \
-  libdde-shell-dev libdtk6core-dev libdtk6declarative-dev \
+  libdde-shell-dev libdtk6core-dev libdtk6gui-dev libdtk6declarative-dev \
   qt6-base-dev qt6-declarative-dev
 ```
 
@@ -86,6 +87,8 @@ sudo apt install -y \
 sudo dpkg -i dist/deepin-topbar_*.deb
 ```
 
+deb 安装或升级完成后会自动重载当前用户的 `dde-shell@DDE.service`，顶栏会立即加载；卸载时也会自动重载以移除顶栏。若安装时没有活跃图形会话，则在下次登录桌面后自动启动。
+
 ### 直接安装
 
 也可以不打包，直接安装构建产物：
@@ -95,7 +98,7 @@ sudo dpkg -i dist/deepin-topbar_*.deb
 sudo cmake --install build
 ```
 
-安装完成后，重启 DDE Shell 或重新登录桌面即可生效：
+通过 `cmake --install` 直接安装时不会执行包维护脚本，需要手动重启 DDE Shell 或重新登录桌面：
 
 ```bash
 systemctl --user restart dde-shell@DDE.service

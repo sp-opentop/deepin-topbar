@@ -458,7 +458,7 @@ Window {
     function syncBackdropBlur() {
         if (!Applet.windowTracker)
             return
-        const enabled = Applet.glassEffect && Applet.opacity < 0.995
+        const enabled = Applet.glassEffect && Applet.effectiveOpacity < 0.995
         Applet.windowTracker.setWindowBlur(root, enabled, 0)
         Applet.windowTracker.setWindowBlur(screenPopupWindow,
                                            enabled && screenPopupWindow.visible, 12)
@@ -471,7 +471,7 @@ Window {
 
     Connections {
         target: Applet
-        function onOpacityChanged() { Qt.callLater(root.syncBackdropBlur) }
+        function onEffectiveOpacityChanged() { Qt.callLater(root.syncBackdropBlur) }
         function onGlassEffectChanged() { Qt.callLater(root.syncBackdropBlur) }
     }
 
@@ -546,8 +546,8 @@ Window {
 
         TopbarBackground {
             anchors.fill: parent
-            fillColor: Applet.backgroundColor
-            fillOpacity: Applet.opacity
+            fillColor: Applet.effectiveBackgroundColor
+            fillOpacity: Applet.effectiveOpacity
             glassEffect: Applet.glassEffect
             darkTheme: root.lightForeground
             borderColor: root.borderColor

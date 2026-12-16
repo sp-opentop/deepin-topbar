@@ -10,6 +10,7 @@
 #include "x11windowtracker.h"
 
 #include <QDate>
+#include <QColor>
 #include <QHash>
 #include <QString>
 #include <QStringList>
@@ -31,6 +32,11 @@ class TopbarPanel final : public DPanel
     Q_PROPERTY(int panelHeight READ panelHeight WRITE setPanelHeight NOTIFY panelHeightChanged FINAL)
     Q_PROPERTY(QString backgroundColor READ backgroundColor WRITE setBackgroundColor NOTIFY backgroundColorChanged FINAL)
     Q_PROPERTY(qreal opacity READ opacity WRITE setOpacity NOTIFY opacityChanged FINAL)
+    Q_PROPERTY(bool syncDockAppearance READ syncDockAppearance WRITE setSyncDockAppearance NOTIFY syncDockAppearanceChanged FINAL)
+    Q_PROPERTY(qreal effectiveOpacity READ effectiveOpacity NOTIFY effectiveOpacityChanged FINAL)
+    Q_PROPERTY(QColor effectiveBackgroundColor READ effectiveBackgroundColor NOTIFY effectiveAppearanceChanged FINAL)
+    Q_PROPERTY(qreal systemOpacity READ systemOpacity NOTIFY systemOpacityChanged FINAL)
+    Q_PROPERTY(bool systemOpacityAvailable READ systemOpacityAvailable NOTIFY systemOpacityChanged FINAL)
     Q_PROPERTY(bool glassEffect READ glassEffect WRITE setGlassEffect NOTIFY glassEffectChanged FINAL)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY fontSizeChanged FINAL)
     Q_PROPERTY(bool showDate READ showDate WRITE setShowDate NOTIFY showDateChanged FINAL)
@@ -69,6 +75,11 @@ public:
     int panelHeight() const { return m_panelHeight; }
     QString backgroundColor() const { return m_backgroundColor; }
     qreal opacity() const { return m_opacity; }
+    bool syncDockAppearance() const { return m_syncDockAppearance; }
+    qreal effectiveOpacity() const;
+    QColor effectiveBackgroundColor() const;
+    qreal systemOpacity() const { return m_systemOpacity; }
+    bool systemOpacityAvailable() const { return m_systemOpacityAvailable; }
     bool glassEffect() const { return m_glassEffect; }
     int fontSize() const { return m_fontSize; }
     bool showDate() const { return m_showDate; }
@@ -100,6 +111,7 @@ public:
     void setPanelHeight(int value);
     void setBackgroundColor(const QString &value);
     void setOpacity(qreal value);
+    void setSyncDockAppearance(bool value);
     void setGlassEffect(bool value);
     void setFontSize(int value);
     void setShowDate(bool value);
@@ -125,6 +137,10 @@ Q_SIGNALS:
     void panelHeightChanged();
     void backgroundColorChanged();
     void opacityChanged();
+    void syncDockAppearanceChanged();
+    void effectiveOpacityChanged();
+    void effectiveAppearanceChanged();
+    void systemOpacityChanged();
     void glassEffectChanged();
     void fontSizeChanged();
     void showDateChanged();
@@ -144,13 +160,22 @@ private Q_SLOTS:
     void scheduleNextClockTick();
     void flushConfigWrites();
     void onConfigValueChanged(const QString &key);
+    void onAppearancePropertiesChanged(const QString &interfaceName,
+                                       const QVariantMap &changedProperties,
+                                       const QStringList &invalidatedProperties);
 
 private:
     void loadConfig();
     void applyDefaults();
     void applyTrayConfig();
+    void initAppearanceTracking();
+    void refreshSystemAppearance();
+    void updateSystemOpacity(qreal opacity);
+    void refreshSystemTheme();
     void queueConfigWrite(const QString &key, const QVariant &value);
     QString formatTime(const QTime &time) const;
+    bool materialThemeDark() const;
+    static qreal mapDockOpacity(qreal opacity);
     static QString normalizeColor(const QString &value);
     static QStringList normalizeTrayOrder(const QStringList &order);
 
@@ -163,6 +188,11 @@ private:
     QTimer m_configSaveTimer;
     QHash<QString, QVariant> m_pendingConfig;
     bool m_loadingConfig = false;
+    bool m_syncDockAppearance = true;
+    qreal m_systemOpacity = -1.0;
+    bool m_systemOpacityAvailable = false;
+    bool m_systemDarkTheme = true;
+    bool m_systemThemeKnown = false;
 
     int m_panelHeight = 30;
     QString m_backgroundColor = QStringLiteral("#111318");

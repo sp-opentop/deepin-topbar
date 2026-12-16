@@ -16,7 +16,22 @@ Item {
 
     readonly property real tintAlpha: Math.max(0.0, Math.min(1.0, root.tintOpacity))
     readonly property real glassStrength: Math.min(1.0,
-                                                   Math.max(0.18, root.tintAlpha / 0.82))
+                                                   Math.max(0.45, root.tintAlpha / 0.82))
+    // A translucent tint alone cannot keep white text readable over a bright
+    // window. Enforce a neutral readability floor so the material stays dark
+    // in dark themes (and light in light themes) even at minimum opacity,
+    // while the backdrop blur and the user's tint hue remain visible.
+    readonly property real readabilityFloor: 0.66
+    readonly property real contrastScrim: {
+        if (root.tintAlpha >= root.readabilityFloor)
+            return 0
+        const remainingBackdrop = 1 - root.readabilityFloor
+        return Math.max(0, Math.min(0.70,
+            1 - remainingBackdrop / Math.max(0.01, 1 - root.tintAlpha)))
+    }
+    readonly property color scrimColor: root.darkTheme
+                                      ? Qt.rgba(0.015, 0.018, 0.025, root.contrastScrim)
+                                      : Qt.rgba(1, 1, 1, root.contrastScrim)
     readonly property color baseColor: Qt.rgba(root.tintColor.r,
                                                root.tintColor.g,
                                                root.tintColor.b,
@@ -37,12 +52,12 @@ Item {
             GradientStop {
                 position: 0.0
                 color: Qt.rgba(1, 1, 1,
-                               (root.darkTheme ? 0.19 : 0.42) * root.glassStrength)
+                               (root.darkTheme ? 0.14 : 0.42) * root.glassStrength)
             }
             GradientStop {
                 position: 0.30
                 color: Qt.rgba(1, 1, 1,
-                               (root.darkTheme ? 0.055 : 0.15) * root.glassStrength)
+                               (root.darkTheme ? 0.04 : 0.15) * root.glassStrength)
             }
             GradientStop {
                 position: 0.62
@@ -66,7 +81,7 @@ Item {
             GradientStop {
                 position: 0.0
                 color: Qt.rgba(1, 1, 1,
-                               (root.darkTheme ? 0.11 : 0.28) * root.glassStrength)
+                               (root.darkTheme ? 0.075 : 0.28) * root.glassStrength)
             }
             GradientStop {
                 position: 0.30
@@ -82,6 +97,15 @@ Item {
                                (root.darkTheme ? 0.065 : 0.025) * root.glassStrength)
             }
         }
+    }
+
+    // Neutral contrast layer: sits above the glass lighting so bright
+    // backdrop pages cannot wash out white text at low opacity.
+    Rectangle {
+        visible: root.contrastScrim > 0
+        anchors.fill: parent
+        radius: root.cornerRadius
+        color: root.scrimColor
     }
 
     // Crisp top-edge highlight, kept clear of the rounded corners.
