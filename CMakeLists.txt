@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(deepin-topbar VERSION 1.1.0 LANGUAGES CXX)
+project(deepin-topbar VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,13 +7,49 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick Test WaylandClient)
+# Provides the Qt6::qtwaylandscanner imported executable.
+find_package(Qt6 QUIET COMPONENTS WaylandScannerTools)
 find_package(DDEShell REQUIRED)
 find_package(Dtk6 REQUIRED COMPONENTS Core DConfig)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11 xrandr)
 pkg_check_modules(XTST REQUIRED IMPORTED_TARGET xtst)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+
+# Vendor wlr foreign-toplevel protocol for the Wayland (Treeland) backend.
+# Two generator passes, run at configure time (build-time custom commands
+# race AUTOMOC, which scans these headers before they exist):
+#  - wayland-scanner emits the C protocol code (wl_interface symbols, enums)
+#  - qtwaylandscanner emits QObject-free C++ wrapper classes; their events are
+#    dispatched through QWaylandClientExtension on Qt's own registry/queue
+pkg_get_variable(WAYLAND_SCANNER wayland-scanner wayland_scanner)
+get_target_property(QT_WAYLAND_SCANNER Qt6::qtwaylandscanner LOCATION)
+set(WLR_FOREIGN_TOPLEVEL_XML
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml)
+set(WLR_FOREIGN_TOPLEVEL_HEADER
+    ${CMAKE_CURRENT_BINARY_DIR}/wayland-wlr-foreign-toplevel-management-unstable-v1-client-protocol.h)
+set(WLR_FOREIGN_TOPLEVEL_CODE
+    ${CMAKE_CURRENT_BINARY_DIR}/wayland-wlr-foreign-toplevel-management-unstable-v1-protocol.c)
+set(WLR_FOREIGN_TOPLEVEL_QT_HEADER
+    ${CMAKE_CURRENT_BINARY_DIR}/qwayland-wlr-foreign-toplevel-management-unstable-v1.h)
+set(WLR_FOREIGN_TOPLEVEL_QT_CODE
+    ${CMAKE_CURRENT_BINARY_DIR}/qwayland-wlr-foreign-toplevel-management-unstable-v1.cpp)
+execute_process(COMMAND ${WAYLAND_SCANNER} client-header
+    ${WLR_FOREIGN_TOPLEVEL_XML} ${WLR_FOREIGN_TOPLEVEL_HEADER}
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${WAYLAND_SCANNER} private-code
+    ${WLR_FOREIGN_TOPLEVEL_XML} ${WLR_FOREIGN_TOPLEVEL_CODE}
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${QT_WAYLAND_SCANNER} client-header
+    ${WLR_FOREIGN_TOPLEVEL_XML}
+    OUTPUT_FILE ${WLR_FOREIGN_TOPLEVEL_QT_HEADER}
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${QT_WAYLAND_SCANNER} client-code
+    ${WLR_FOREIGN_TOPLEVEL_XML}
+    OUTPUT_FILE ${WLR_FOREIGN_TOPLEVEL_QT_CODE}
+    COMMAND_ERROR_IS_FATAL ANY)
 
 add_library(dde-topbar SHARED
     src/topbarpanel.h
@@ -22,8 +58,13 @@ add_library(dde-topbar SHARED
     src/lunarcalendar.cpp
     src/systemactions.h
     src/systemactions.cpp
+    src/windowtracker.h
     src/x11windowtracker.h
     src/x11windowtracker.cpp
+    src/wlwindowtracker.h
+    src/wlwindowtracker.cpp
+    src/appidentity.h
+    src/appidentity.cpp
     src/chromesessionparser.h
     src/chromesessionparser.cpp
     src/chrometabprovider.h
@@ -35,14 +76,25 @@ add_library(dde-topbar SHARED
     src/statusnotifierclient.cpp
     src/x11screenmetrics.h
     src/x11screenmetrics.cpp
+    ${WLR_FOREIGN_TOPLEVEL_HEADER}
+    ${WLR_FOREIGN_TOPLEVEL_CODE}
+    ${WLR_FOREIGN_TOPLEVEL_QT_HEADER}
+    ${WLR_FOREIGN_TOPLEVEL_QT_CODE}
 )
 
+list(GET Qt6Gui_INCLUDE_DIRS 0 QT_GUI_INCLUDE_DIR)
+get_filename_component(QT_INCLUDE_BASE "${QT_GUI_INCLUDE_DIR}/.." ABSOLUTE)
+set(QT_GUI_VERSIONED_INCLUDE "${QT_INCLUDE_BASE}/QtGui/${Qt6Gui_VERSION}/QtGui")
 target_include_directories(dde-topbar PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_BINARY_DIR}
+    # Qt6 qpa headers (QPlatformNativeInterface) live in the versioned
+    # QtGui directory shipped by qt6-base-private-dev.
+    ${QT_GUI_VERSIONED_INCLUDE}
 )
 
-set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.1")
-set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.1")
+set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.2")
+set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.2")
 
 target_compile_definitions(dde-topbar PRIVATE
     DEEPIN_TOPBAR_VERSION="${DEEPIN_TOPBAR_DISPLAY_VERSION}"
@@ -59,6 +111,8 @@ target_link_libraries(dde-topbar PRIVATE
     PkgConfig::XCB
     PkgConfig::X11
     PkgConfig::XTST
+    PkgConfig::WAYLAND_CLIENT
+    Qt6::WaylandClient
 )
 
 dtk_add_config_meta_files(
@@ -115,4 +169,15 @@ if(BUILD_TESTING)
         PkgConfig::X11
     )
     add_test(NAME x11screenmetrics COMMAND test-x11screenmetrics)
+
+    add_executable(test-appidentity
+        tests/test_appidentity.cpp
+        src/appidentity.cpp
+        src/appidentity.h
+    )
+    target_include_directories(test-appidentity PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(test-appidentity PRIVATE Qt6::Gui Qt6::Test)
+    add_test(NAME appidentity COMMAND test-appidentity)
 endif()

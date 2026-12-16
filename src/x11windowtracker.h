@@ -19,42 +19,37 @@
 
 #include <xcb/xcb.h>
 
-class X11WindowTracker final : public QObject, public QAbstractNativeEventFilter
+#include "windowtracker.h"
+
+// X11 backend: window tracking through EWMH on the root window.
+class X11WindowTracker final : public WindowTracker, public QAbstractNativeEventFilter
 {
     Q_OBJECT
-    Q_PROPERTY(bool available READ available NOTIFY availableChanged FINAL)
-    Q_PROPERTY(QVariantMap activeWindow READ activeWindow NOTIFY activeWindowChanged FINAL)
-    Q_PROPERTY(QVariantList windows READ windows NOTIFY windowsChanged FINAL)
 
 public:
     explicit X11WindowTracker(QObject *parent = nullptr);
     ~X11WindowTracker() override;
 
-    void start();
+    void start() override;
 
-    bool available() const { return m_connection != nullptr; }
-    QVariantMap activeWindow() const { return m_activeWindow; }
-    QVariantList windows() const { return m_windows; }
-    qulonglong currentActiveWindowId() const;
+    bool available() const override { return m_connection != nullptr; }
+    QVariantMap activeWindow() const override { return m_activeWindow; }
+    QVariantList windows() const override { return m_windows; }
+    qulonglong currentActiveWindowId() const override;
 
-    Q_INVOKABLE void refresh();
-    Q_INVOKABLE bool activateWindow(qulonglong windowId);
-    Q_INVOKABLE bool minimizeWindow(qulonglong windowId);
-    Q_INVOKABLE bool toggleMaximizeWindow(qulonglong windowId);
-    Q_INVOKABLE bool closeWindow(qulonglong windowId);
-    Q_INVOKABLE bool setWindowBlur(QObject *window, bool enabled, int radius = 0);
+    void refresh() override;
+    bool activateWindow(qulonglong windowId) override;
+    bool minimizeWindow(qulonglong windowId) override;
+    bool toggleMaximizeWindow(qulonglong windowId) override;
+    bool closeWindow(qulonglong windowId) override;
+    bool setWindowBlur(QObject *window, bool enabled, int radius = 0) override;
 
-    Q_INVOKABLE void activateActiveWindow();
-    Q_INVOKABLE void minimizeActiveWindow();
-    Q_INVOKABLE void toggleMaximizeActiveWindow();
-    Q_INVOKABLE void closeActiveWindow();
+    void activateActiveWindow() override;
+    void minimizeActiveWindow() override;
+    void toggleMaximizeActiveWindow() override;
+    void closeActiveWindow() override;
 
     bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override;
-
-Q_SIGNALS:
-    void availableChanged();
-    void activeWindowChanged();
-    void windowsChanged();
 
 private:
     struct DesktopApp {

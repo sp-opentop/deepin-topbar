@@ -37,12 +37,14 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: deepin-topbar contributors
 Installed-Size: $SIZE
-Depends: dde-shell (>= 2.0), libdde-shell (>= 2.0), libdtk6core, libdtk6declarative, libqt6core6, libqt6dbus6, libqt6gui6, libqt6qml6, libqt6quick6, libxcb1, libx11-6, libxrandr2, libxtst6, qml6-module-qtquick, qml6-module-qtquick-window
-Description: macOS-style X11 top bar panel plugin for DDE Shell
+Depends: dde-shell (>= 2.0), libdde-shell (>= 2.0), libdtk6core, libdtk6declarative, libqt6core6, libqt6dbus6, libqt6gui6, libqt6qml6, libqt6quick6, libqt6waylandclient6, libwayland-client0, libxcb1, libx11-6, libxrandr2, libxtst6, qml6-module-qtquick, qml6-module-qtquick-window
+Description: macOS-style top bar panel plugin for DDE Shell (X11 + Wayland)
  Deepin top bar implemented as a native DDE Shell Panel plugin with a C++17
- backend and Qt Quick interface. It provides per-monitor X11 layers, active
- window tracking, StatusNotifier tray integration, system status indicators,
- lunar calendar, settings and power actions.
+ backend and Qt Quick interface. It provides per-monitor layers, active window
+ tracking, StatusNotifier tray integration, system status indicators, lunar
+ calendar, settings and power actions. Automatically selects the X11 (EWMH) or
+ Wayland (wlr-foreign-toplevel) window-tracking backend for the running
+ session.
 CONTROL
 
 mkdir -p "$ROOT/dist"

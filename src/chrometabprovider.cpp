@@ -3,7 +3,7 @@
 
 #include "chrometabprovider.h"
 
-#include "x11windowtracker.h"
+#include "windowtracker.h"
 
 #include <QDebug>
 #include <QDir>
@@ -394,7 +394,7 @@ private:
     QTimer m_timer;
 };
 
-ChromiumTabProvider::ChromiumTabProvider(X11WindowTracker *windowTracker, QObject *parent)
+ChromiumTabProvider::ChromiumTabProvider(WindowTracker *windowTracker, QObject *parent)
     : QObject(parent)
     , m_windowTracker(windowTracker)
     , m_shortcutInjector(new ChromeShortcutInjector(this))
@@ -407,7 +407,7 @@ ChromiumTabProvider::ChromiumTabProvider(X11WindowTracker *windowTracker, QObjec
             this, &ChromiumTabProvider::pollPendingTabSwitch);
 
     if (m_windowTracker) {
-        connect(m_windowTracker, &X11WindowTracker::windowsChanged,
+        connect(m_windowTracker, &WindowTracker::windowsChanged,
                 this, &ChromiumTabProvider::rematchWindows);
     }
 }

@@ -65,7 +65,7 @@ QString decodeTextProperty(const QByteArray &bytes, xcb_atom_t actualType, xcb_a
 } // namespace
 
 X11WindowTracker::X11WindowTracker(QObject *parent)
-    : QObject(parent)
+    : WindowTracker(parent)
 {
     m_refreshTimer.setSingleShot(true);
     m_refreshTimer.setInterval(70);

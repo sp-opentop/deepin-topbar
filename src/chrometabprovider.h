@@ -17,7 +17,7 @@
 #include <QVector>
 
 class ChromeShortcutInjector;
-class X11WindowTracker;
+class WindowTracker;
 
 class ChromiumTabProvider final : public QObject
 {
@@ -28,7 +28,7 @@ class ChromiumTabProvider final : public QObject
     Q_PROPERTY(QVariantList windows READ windows NOTIFY tabsChanged FINAL)
 
 public:
-    explicit ChromiumTabProvider(X11WindowTracker *windowTracker = nullptr,
+    explicit ChromiumTabProvider(WindowTracker *windowTracker = nullptr,
                                  QObject *parent = nullptr);
 
     void start();
@@ -83,7 +83,7 @@ private:
     void pollPendingTabSwitch();
     void clearPendingTabSwitch();
 
-    X11WindowTracker *m_windowTracker = nullptr;
+    WindowTracker *m_windowTracker = nullptr;
     ChromeShortcutInjector *m_shortcutInjector = nullptr;
     QTimer m_pollTimer;
     QTimer m_tabSwitchTimer;

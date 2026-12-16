@@ -5,7 +5,9 @@
 
 #include "lunarcalendar.h"
 #include "systemactions.h"
+#include "wlwindowtracker.h"
 #include "x11screenmetrics.h"
+#include "x11windowtracker.h"
 
 #include "pluginfactory.h"
 
@@ -14,6 +16,7 @@
 #include <QColor>
 #include <QDateTime>
 #include <QDebug>
+#include <QGuiApplication>
 #include <QMetaType>
 #include <QStringList>
 #include <QTime>
@@ -56,7 +59,14 @@ QStringList stringListFromVariant(const QVariant &value)
 TopbarPanel::TopbarPanel(QObject *parent)
     : DPanel(parent)
 {
-    m_windowTracker = new X11WindowTracker(this);
+    // Auto-select the window tracking backend for the running session.
+    // NB: never probe "can we open an X display" here — under a Treeland
+    // session XWayland makes that succeed while its root window carries no
+    // usable EWMH data. The QPA platform name is the reliable signal.
+    const bool onX11 = QGuiApplication::platformName()
+        == QLatin1String("xcb");
+    m_windowTracker = onX11 ? static_cast<WindowTracker *>(new X11WindowTracker(this))
+                            : static_cast<WindowTracker *>(new WlWindowTracker(this));
     m_chromiumTabProvider = new ChromiumTabProvider(m_windowTracker, this);
     m_systemStatus = new SystemStatus(this);
     m_trayClient = new StatusNotifierClient(this);
@@ -121,6 +131,11 @@ int TopbarPanel::horizontalOverscan(const QString &screenName,
                                     int logicalWidth,
                                     qreal dpr) const
 {
+    // Layer-shell surfaces are anchored to the output's physical edges by
+    // the compositor; the X11 fractional-scaling overscan hack does not
+    // apply on Wayland.
+    if (QGuiApplication::platformName() != QLatin1String("xcb"))
+        return 0;
     return X11ScreenMetrics::logicalOverscan(screenName, logicalWidth, dpr);
 }
 
