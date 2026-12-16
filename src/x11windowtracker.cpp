@@ -15,11 +15,15 @@
 #include <QPixmap>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QWindow>
+#include <QRegion>
+#include <QRect>
 #include <QStringList>
 #include <QTextStream>
 #include <QtGui/qguiapplication_platform.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <limits>
 
@@ -161,6 +165,7 @@ void X11WindowTracker::initializeX11()
     m_atomDemandsAttention = atom("_NET_WM_STATE_DEMANDS_ATTENTION");
     m_atomSkipTaskbar = atom("_NET_WM_STATE_SKIP_TASKBAR");
     m_atomSkipPager = atom("_NET_WM_STATE_SKIP_PAGER");
+    m_atomBlurBehindRegion = atom("_KDE_NET_WM_BLUR_BEHIND_REGION");
 
     m_skippedTypes.clear();
     for (const char *name : {
@@ -355,6 +360,68 @@ xcb_window_t X11WindowTracker::activeWindowId() const
 qulonglong X11WindowTracker::currentActiveWindowId() const
 {
     return static_cast<qulonglong>(activeWindowId());
+}
+
+bool X11WindowTracker::setWindowBlur(QObject *windowObject, bool enabled, int radius)
+{
+    if (!m_connection || m_atomBlurBehindRegion == kNoAtom)
+        return false;
+
+    QWindow *window = qobject_cast<QWindow *>(windowObject);
+    if (!window)
+        return false;
+
+    const WId nativeId = window->winId();
+    if (!nativeId)
+        return false;
+    const xcb_window_t xid = static_cast<xcb_window_t>(nativeId);
+
+    if (!enabled) {
+        xcb_delete_property(m_connection, xid, m_atomBlurBehindRegion);
+        xcb_flush(m_connection);
+        return true;
+    }
+
+    const qreal dpr = qMax<qreal>(1.0, window->devicePixelRatio());
+    const int width = qMax(1, qRound(window->width() * dpr));
+    const int height = qMax(1, qRound(window->height() * dpr));
+    const int cornerRadius = qBound(0, qRound(qMax(0, radius) * dpr),
+                                    qMin(width, height) / 2);
+
+    QRegion region;
+    if (cornerRadius <= 0) {
+        region = QRegion(0, 0, width, height);
+    } else {
+        const qreal radiusSquared = static_cast<qreal>(cornerRadius) * cornerRadius;
+        for (int y = 0; y < cornerRadius; ++y) {
+            const qreal dy = cornerRadius - (y + 0.5);
+            const int inset = qMax(0, qRound(
+                cornerRadius - std::sqrt(qMax<qreal>(0.0, radiusSquared - dy * dy))));
+            const QRect strip(inset, y, qMax(1, width - inset * 2), 1);
+            region += strip;
+            region += strip.translated(0, height - 1 - y * 2);
+        }
+        region += QRect(0, cornerRadius, width,
+                        qMax(1, height - cornerRadius * 2));
+    }
+
+    QVector<uint32_t> values;
+    for (const QRect &rect : region) {
+        if (rect.isEmpty())
+            continue;
+        values.append(static_cast<uint32_t>(rect.x()));
+        values.append(static_cast<uint32_t>(rect.y()));
+        values.append(static_cast<uint32_t>(rect.width()));
+        values.append(static_cast<uint32_t>(rect.height()));
+    }
+    if (values.isEmpty())
+        return false;
+
+    xcb_change_property(m_connection, XCB_PROP_MODE_REPLACE, xid,
+                        m_atomBlurBehindRegion, XCB_ATOM_CARDINAL, 32,
+                        static_cast<uint32_t>(values.size()), values.constData());
+    xcb_flush(m_connection);
+    return true;
 }
 
 int X11WindowTracker::windowPid(xcb_window_t window) const

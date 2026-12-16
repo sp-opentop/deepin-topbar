@@ -42,6 +42,7 @@ public:
     Q_INVOKABLE bool minimizeWindow(qulonglong windowId);
     Q_INVOKABLE bool toggleMaximizeWindow(qulonglong windowId);
     Q_INVOKABLE bool closeWindow(qulonglong windowId);
+    Q_INVOKABLE bool setWindowBlur(QObject *window, bool enabled, int radius = 0);
 
     Q_INVOKABLE void activateActiveWindow();
     Q_INVOKABLE void minimizeActiveWindow();
@@ -132,6 +133,7 @@ private:
     xcb_atom_t m_atomDemandsAttention = XCB_ATOM_NONE;
     xcb_atom_t m_atomSkipTaskbar = XCB_ATOM_NONE;
     xcb_atom_t m_atomSkipPager = XCB_ATOM_NONE;
+    xcb_atom_t m_atomBlurBehindRegion = XCB_ATOM_NONE;
 
     QSet<xcb_atom_t> m_skippedTypes;
     QHash<QByteArray, xcb_atom_t> m_atoms;

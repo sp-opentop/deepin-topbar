@@ -208,7 +208,7 @@ PanelPopup {
 
             SettingSlider {
                 width: parent.width
-                label: "不透明度"
+                label: "背景不透明度"
                 from: 15
                 to: 100
                 suffix: "%"
@@ -218,6 +218,17 @@ PanelPopup {
                 accentColor: root.accentColor
                 handleColor: "#ffffff"
                 onValueEdited: function(value) { Applet.opacity = Math.max(0.15, Math.min(1.0, value / 100.0)) }
+            }
+
+            SettingSwitch {
+                width: parent.width
+                label: "液态玻璃（背景模糊与玻璃高光）"
+                checked: !!Applet.glassEffect
+                labelColor: root.primaryText
+                accentColor: root.accentColor
+                trackOffColor: root.trackColor
+                hoverColor: root.hoverColor
+                onToggled: function(enabled) { Applet.glassEffect = enabled }
             }
 
             SettingSlider {
@@ -263,7 +274,7 @@ PanelPopup {
                     accentColor: root.accentColor
                     trackOffColor: root.trackColor
                     hoverColor: root.hoverColor
-                    onToggled: Applet.showDate = enabled
+                    onToggled: function(enabled) { Applet.showDate = enabled }
                 }
 
                 SettingSwitch {
@@ -274,7 +285,7 @@ PanelPopup {
                     accentColor: root.accentColor
                     trackOffColor: root.trackColor
                     hoverColor: root.hoverColor
-                    onToggled: Applet.showWeekday = enabled
+                    onToggled: function(enabled) { Applet.showWeekday = enabled }
                 }
 
                 SettingSwitch {
@@ -285,7 +296,7 @@ PanelPopup {
                     accentColor: root.accentColor
                     trackOffColor: root.trackColor
                     hoverColor: root.hoverColor
-                    onToggled: Applet.showSeconds = enabled
+                    onToggled: function(enabled) { Applet.showSeconds = enabled }
                 }
 
                 SettingSwitch {
@@ -296,7 +307,7 @@ PanelPopup {
                     accentColor: root.accentColor
                     trackOffColor: root.trackColor
                     hoverColor: root.hoverColor
-                    onToggled: Applet.clock24Hour = enabled
+                    onToggled: function(enabled) { Applet.clock24Hour = enabled }
                 }
             }
 
@@ -307,60 +318,12 @@ PanelPopup {
             }
 
             Text {
-                text: "位置与行为"
+                text: "顶栏行为"
                 color: root.primaryText
                 font.pixelSize: 13
                 font.bold: true
                 topPadding: 4
                 bottomPadding: 2
-            }
-
-            Item {
-                width: parent.width
-                height: 36
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 82
-                    text: "停靠位置"
-                    color: root.primaryText
-                    font.pixelSize: 12
-                }
-
-                Row {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 92
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-
-                    TopbarTextButton {
-                        width: 86
-                        height: 28
-                        text: "屏幕顶部"
-                        fontSize: 11
-                        checked: Applet.edge === "top"
-                        foregroundColor: Applet.edge === "top" ? root.accentColor : root.primaryText
-                        accentColor: root.accentColor
-                        hoverColor: root.hoverColor
-                        pressedColor: root.pressedColor
-                        onClicked: Applet.edge = "top"
-                    }
-
-                    TopbarTextButton {
-                        width: 86
-                        height: 28
-                        text: "屏幕底部"
-                        fontSize: 11
-                        checked: Applet.edge === "bottom"
-                        foregroundColor: Applet.edge === "bottom" ? root.accentColor : root.primaryText
-                        accentColor: root.accentColor
-                        hoverColor: root.hoverColor
-                        pressedColor: root.pressedColor
-                        onClicked: Applet.edge = "bottom"
-                    }
-                }
             }
 
             SettingSwitch {
@@ -371,7 +334,7 @@ PanelPopup {
                 accentColor: root.accentColor
                 trackOffColor: root.trackColor
                 hoverColor: root.hoverColor
-                onToggled: Applet.reserveSpace = enabled
+                onToggled: function(enabled) { Applet.reserveSpace = enabled }
             }
 
             SettingSwitch {
@@ -382,7 +345,7 @@ PanelPopup {
                 accentColor: root.accentColor
                 trackOffColor: root.trackColor
                 hoverColor: root.hoverColor
-                onToggled: Applet.autoHide = enabled
+                onToggled: function(enabled) { Applet.autoHide = enabled }
             }
 
             Text {

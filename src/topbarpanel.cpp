@@ -22,7 +22,7 @@ using Dtk::Core::DConfig;
 
 namespace {
 
-constexpr int kDefaultPanelHeight = 26;
+constexpr int kDefaultPanelHeight = 30;
 constexpr int kMinPanelHeight = 20;
 constexpr int kMaxPanelHeight = 96;
 constexpr int kDefaultFontSize = 12;
@@ -32,7 +32,6 @@ constexpr qreal kDefaultOpacity = 0.82;
 constexpr qreal kMinOpacity = 0.15;
 constexpr qreal kMaxOpacity = 1.0;
 constexpr auto kDefaultColor = "#111318";
-constexpr auto kDefaultEdge = "top";
 
 constexpr auto kConfigAppId = "org.deepin.dde.shell";
 constexpr auto kConfigId = "org.deepin.ds.topbar";
@@ -173,6 +172,7 @@ void TopbarPanel::loadConfig()
     const int storedHeight = read("height", kDefaultPanelHeight).toInt();
     const QString storedColor = read("color", QString::fromLatin1(kDefaultColor)).toString();
     const qreal storedOpacity = read("opacity", kDefaultOpacity).toDouble();
+    const bool storedGlassEffect = read("glassEffect", true).toBool();
     const int storedFontSize = read("fontSize", kDefaultFontSize).toInt();
     const bool storedShowSeconds = read("showSeconds", false).toBool();
     const bool legacyDefaults = storedHeight == 30
@@ -185,12 +185,12 @@ void TopbarPanel::loadConfig()
     setPanelHeight(storedHeight);
     setBackgroundColor(storedColor);
     setOpacity(storedOpacity);
+    setGlassEffect(storedGlassEffect);
     setFontSize(storedFontSize);
     setShowDate(read("showDate", true).toBool());
     setShowWeekday(read("showWeekday", true).toBool());
     setShowSeconds(storedShowSeconds);
     setClock24Hour(read("clock24Hour", true).toBool());
-    setEdge(read("edge", QString::fromLatin1(kDefaultEdge)).toString());
     setReserveSpace(read("reserveSpace", true).toBool());
     setAutoHide(read("autoHide", false).toBool());
     setTrayCollapsed(read("trayCollapsed", false).toBool());
@@ -203,6 +203,7 @@ void TopbarPanel::loadConfig()
         setPanelHeight(kDefaultPanelHeight);
         setBackgroundColor(QString::fromLatin1(kDefaultColor));
         setOpacity(kDefaultOpacity);
+        setGlassEffect(true);
         setFontSize(kDefaultFontSize);
         setShowSeconds(false);
     }
@@ -215,12 +216,12 @@ void TopbarPanel::applyDefaults()
     setPanelHeight(kDefaultPanelHeight);
     setBackgroundColor(QString::fromLatin1(kDefaultColor));
     setOpacity(kDefaultOpacity);
+    setGlassEffect(true);
     setFontSize(kDefaultFontSize);
     setShowDate(true);
     setShowWeekday(true);
     setShowSeconds(false);
     setClock24Hour(true);
-    setEdge(QString::fromLatin1(kDefaultEdge));
     setReserveSpace(true);
     setAutoHide(false);
     setTrayCollapsed(false);
@@ -289,6 +290,8 @@ void TopbarPanel::onConfigValueChanged(const QString &key)
         setBackgroundColor(value.toString());
     else if (key == QStringLiteral("opacity"))
         setOpacity(value.toDouble());
+    else if (key == QStringLiteral("glassEffect"))
+        setGlassEffect(value.toBool());
     else if (key == QStringLiteral("fontSize"))
         setFontSize(value.toInt());
     else if (key == QStringLiteral("showDate"))
@@ -299,8 +302,6 @@ void TopbarPanel::onConfigValueChanged(const QString &key)
         setShowSeconds(value.toBool());
     else if (key == QStringLiteral("clock24Hour"))
         setClock24Hour(value.toBool());
-    else if (key == QStringLiteral("edge"))
-        setEdge(value.toString());
     else if (key == QStringLiteral("reserveSpace"))
         setReserveSpace(value.toBool());
     else if (key == QStringLiteral("autoHide"))
@@ -342,6 +343,15 @@ void TopbarPanel::setOpacity(qreal value)
     m_opacity = value;
     Q_EMIT opacityChanged();
     queueConfigWrite(QStringLiteral("opacity"), value);
+}
+
+void TopbarPanel::setGlassEffect(bool value)
+{
+    if (m_glassEffect == value)
+        return;
+    m_glassEffect = value;
+    Q_EMIT glassEffectChanged();
+    queueConfigWrite(QStringLiteral("glassEffect"), value);
 }
 
 void TopbarPanel::setFontSize(int value)
@@ -394,18 +404,6 @@ void TopbarPanel::setClock24Hour(bool value)
     Q_EMIT clock24HourChanged();
     updateClock();
     queueConfigWrite(QStringLiteral("clock24Hour"), value);
-}
-
-void TopbarPanel::setEdge(const QString &value)
-{
-    const QString normalized = value == QStringLiteral("bottom")
-        ? QStringLiteral("bottom")
-        : QStringLiteral("top");
-    if (m_edge == normalized)
-        return;
-    m_edge = normalized;
-    Q_EMIT edgeChanged();
-    queueConfigWrite(QStringLiteral("edge"), normalized);
 }
 
 void TopbarPanel::setReserveSpace(bool value)
@@ -595,12 +593,12 @@ void TopbarPanel::restoreDefaults()
         m_config->setValue(QStringLiteral("height"), m_panelHeight);
         m_config->setValue(QStringLiteral("color"), m_backgroundColor);
         m_config->setValue(QStringLiteral("opacity"), m_opacity);
+        m_config->setValue(QStringLiteral("glassEffect"), m_glassEffect);
         m_config->setValue(QStringLiteral("fontSize"), m_fontSize);
         m_config->setValue(QStringLiteral("showDate"), m_showDate);
         m_config->setValue(QStringLiteral("showWeekday"), m_showWeekday);
         m_config->setValue(QStringLiteral("showSeconds"), m_showSeconds);
         m_config->setValue(QStringLiteral("clock24Hour"), m_clock24Hour);
-        m_config->setValue(QStringLiteral("edge"), m_edge);
         m_config->setValue(QStringLiteral("reserveSpace"), m_reserveSpace);
         m_config->setValue(QStringLiteral("autoHide"), m_autoHide);
         m_config->setValue(QStringLiteral("trayCollapsed"), m_trayCollapsed);

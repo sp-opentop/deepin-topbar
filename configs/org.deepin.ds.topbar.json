@@ -3,7 +3,7 @@
     "version": "1.0",
     "contents": {
         "height": {
-            "value": 26,
+            "value": 30,
             "serial": 0,
             "flags": [],
             "name": "Panel height",
@@ -26,6 +26,16 @@
             "flags": [],
             "name": "Background opacity",
             "name[zh_CN]": "背景不透明度",
+            "permissions": "readwrite",
+            "visibility": "public"
+        },
+        "glassEffect": {
+            "value": true,
+            "serial": 0,
+            "flags": [],
+            "name": "Liquid glass effect",
+            "name[zh_CN]": "液态玻璃效果",
+            "description": "Blur the desktop behind the top bar and popups and add soft glass highlights",
             "permissions": "readwrite",
             "visibility": "public"
         },
@@ -71,15 +81,6 @@
             "flags": [],
             "name": "Use 24-hour clock",
             "name[zh_CN]": "使用 24 小时制",
-            "permissions": "readwrite",
-            "visibility": "public"
-        },
-        "edge": {
-            "value": "top",
-            "serial": 0,
-            "flags": [],
-            "name": "Panel edge",
-            "name[zh_CN]": "顶栏停靠位置",
             "permissions": "readwrite",
             "visibility": "public"
         },

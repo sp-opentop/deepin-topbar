@@ -5,40 +5,34 @@ Item {
 
     property color fillColor: "#111318"
     property real fillOpacity: 0.82
-    property bool squareTop: false
-    property bool squareBottom: false
+    property bool glassEffect: true
+    property bool darkTheme: true
     property color borderColor: "#ffffff"
     property real borderOpacity: 0.1
 
-    readonly property color effectiveFill:
-        Qt.rgba(fillColor.r, fillColor.g, fillColor.b, fillOpacity)
     readonly property color effectiveBorder:
-        Qt.rgba(borderColor.r, borderColor.g, borderColor.b, borderOpacity)
+        Qt.rgba(borderColor.r,
+                borderColor.g,
+                borderColor.b,
+                root.glassEffect ? Math.max(borderOpacity, root.darkTheme ? 0.24 : 0.12)
+                                 : borderOpacity)
 
     clip: true
 
-    // The topbar is always square and flush to every window edge. Keep the
-    // fill borderless so fractional-DPI scaling cannot reveal a wallpaper gap.
-    Rectangle {
+    GlassSurface {
         anchors.fill: parent
-        radius: 0
-        color: root.effectiveFill
-        border.width: 0
+        tintColor: root.fillColor
+        tintOpacity: root.fillOpacity
+        glass: root.glassEffect
+        darkTheme: root.darkTheme
+        cornerRadius: 0
     }
 
-    // Draw a subtle divider only on the free (inner) edge. The edges touching
-    // the monitor stay completely flush at every resolution and scale factor.
+    // The top edge sits flush against the monitor; only draw the subtle
+    // divider on the inner (bottom) edge.
     Rectangle {
-        visible: root.borderOpacity > 0 && root.squareTop && !root.squareBottom
+        visible: root.borderOpacity > 0
         anchors.bottom: parent.bottom
-        width: parent.width
-        height: 1
-        color: root.effectiveBorder
-    }
-
-    Rectangle {
-        visible: root.borderOpacity > 0 && root.squareBottom && !root.squareTop
-        anchors.top: parent.top
         width: parent.width
         height: 1
         color: root.effectiveBorder

@@ -49,7 +49,6 @@ Window {
 
     readonly property font systemFont: D.DTK.fontManager.t6
     readonly property string systemFontFamily: systemFont.family
-    readonly property bool bottomEdge: Applet.edge === "bottom"
     readonly property bool lightForeground: Applet.foregroundColor === "#ffffff"
     readonly property color foreground: Applet.foregroundColor
     readonly property color hoverColor: lightForeground
@@ -61,8 +60,8 @@ Window {
     readonly property color borderColor: lightForeground ? "#ffffff" : "#000000"
     readonly property real borderOpacity: lightForeground ? 0.10 : 0.05
 
-    // Keep the original 26 px top bar unchanged while scaling controls and
-    // icons proportionally when the configured panel height changes.
+    // Scale controls and icons proportionally when the configured panel
+    // height changes, using the original compact 26 px bar as the reference.
     readonly property real controlHeight: Math.max(18, Math.min(84,
                                                                 Applet.panelHeight * 24 / 26))
     readonly property real controlRadius: Math.max(4, Math.min(14,
@@ -107,8 +106,7 @@ Window {
     // Every connected QScreen gets its own layer-shell surface. Binding the
     // window screen explicitly makes the compositor place this panel on that
     // output while anchors, layer and exclusive zone are applied per output.
-    DLayerShellWindow.anchors: (root.bottomEdge ? DLayerShellWindow.AnchorBottom
-                                                : DLayerShellWindow.AnchorTop)
+    DLayerShellWindow.anchors: DLayerShellWindow.AnchorTop
                                | DLayerShellWindow.AnchorLeft
                                | DLayerShellWindow.AnchorRight
     DLayerShellWindow.layer: DLayerShellWindow.LayerTop
@@ -174,7 +172,7 @@ Window {
     function popupYFor(popup) {
         if (!popup)
             return 0
-        return Math.round(root.bottomEdge ? -(popup.height + 6) : root.height + 6)
+        return Math.round(root.height + 6)
     }
 
     function notePopupClosed(popup) {
@@ -457,6 +455,33 @@ Window {
             collapseTimer.restart()
     }
 
+    function syncBackdropBlur() {
+        if (!Applet.windowTracker)
+            return
+        const enabled = Applet.glassEffect && Applet.opacity < 0.995
+        Applet.windowTracker.setWindowBlur(root, enabled, 0)
+        Applet.windowTracker.setWindowBlur(screenPopupWindow,
+                                           enabled && screenPopupWindow.visible, 12)
+    }
+
+    Component.onCompleted: Qt.callLater(root.syncBackdropBlur)
+    onWidthChanged: Qt.callLater(root.syncBackdropBlur)
+    onHeightChanged: Qt.callLater(root.syncBackdropBlur)
+    onVisibleChanged: Qt.callLater(root.syncBackdropBlur)
+
+    Connections {
+        target: Applet
+        function onOpacityChanged() { Qt.callLater(root.syncBackdropBlur) }
+        function onGlassEffectChanged() { Qt.callLater(root.syncBackdropBlur) }
+    }
+
+    Connections {
+        target: screenPopupWindow
+        function onVisibleChanged() { Qt.callLater(root.syncBackdropBlur) }
+        function onWidthChanged() { Qt.callLater(root.syncBackdropBlur) }
+        function onHeightChanged() { Qt.callLater(root.syncBackdropBlur) }
+    }
+
     onAnyPopupOpenChanged: {
         if (root.anyPopupOpen) {
             revealOverride = true
@@ -488,9 +513,9 @@ Window {
     PanelPopupWindow {
         id: screenPopupWindow
         transientParent: root
-        // The popup content paints its own topbar-matched surface. Disable
-        // DDE Shell's built-in blurred background so it cannot darken or make
-        // the configured opacity more opaque.
+        // The popup content paints its own glass surface. Disable DDE Shell's
+        // built-in blurred background so it cannot darken the configured
+        // opacity; backdrop blur is applied directly through the compositor.
         enableDWindow: false
     }
 
@@ -523,8 +548,8 @@ Window {
             anchors.fill: parent
             fillColor: Applet.backgroundColor
             fillOpacity: Applet.opacity
-            squareTop: !root.bottomEdge
-            squareBottom: root.bottomEdge
+            glassEffect: Applet.glassEffect
+            darkTheme: root.lightForeground
             borderColor: root.borderColor
             borderOpacity: root.borderOpacity
         }

@@ -31,12 +31,12 @@ class TopbarPanel final : public DPanel
     Q_PROPERTY(int panelHeight READ panelHeight WRITE setPanelHeight NOTIFY panelHeightChanged FINAL)
     Q_PROPERTY(QString backgroundColor READ backgroundColor WRITE setBackgroundColor NOTIFY backgroundColorChanged FINAL)
     Q_PROPERTY(qreal opacity READ opacity WRITE setOpacity NOTIFY opacityChanged FINAL)
+    Q_PROPERTY(bool glassEffect READ glassEffect WRITE setGlassEffect NOTIFY glassEffectChanged FINAL)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY fontSizeChanged FINAL)
     Q_PROPERTY(bool showDate READ showDate WRITE setShowDate NOTIFY showDateChanged FINAL)
     Q_PROPERTY(bool showWeekday READ showWeekday WRITE setShowWeekday NOTIFY showWeekdayChanged FINAL)
     Q_PROPERTY(bool showSeconds READ showSeconds WRITE setShowSeconds NOTIFY showSecondsChanged FINAL)
     Q_PROPERTY(bool clock24Hour READ clock24Hour WRITE setClock24Hour NOTIFY clock24HourChanged FINAL)
-    Q_PROPERTY(QString edge READ edge WRITE setEdge NOTIFY edgeChanged FINAL)
     Q_PROPERTY(bool reserveSpace READ reserveSpace WRITE setReserveSpace NOTIFY reserveSpaceChanged FINAL)
     Q_PROPERTY(bool autoHide READ autoHide WRITE setAutoHide NOTIFY autoHideChanged FINAL)
     Q_PROPERTY(bool trayCollapsed READ trayCollapsed WRITE setTrayCollapsed NOTIFY trayCollapsedChanged FINAL)
@@ -69,12 +69,12 @@ public:
     int panelHeight() const { return m_panelHeight; }
     QString backgroundColor() const { return m_backgroundColor; }
     qreal opacity() const { return m_opacity; }
+    bool glassEffect() const { return m_glassEffect; }
     int fontSize() const { return m_fontSize; }
     bool showDate() const { return m_showDate; }
     bool showWeekday() const { return m_showWeekday; }
     bool showSeconds() const { return m_showSeconds; }
     bool clock24Hour() const { return m_clock24Hour; }
-    QString edge() const { return m_edge; }
     bool reserveSpace() const { return m_reserveSpace; }
     bool autoHide() const { return m_autoHide; }
     bool trayCollapsed() const { return m_trayCollapsed; }
@@ -100,12 +100,12 @@ public:
     void setPanelHeight(int value);
     void setBackgroundColor(const QString &value);
     void setOpacity(qreal value);
+    void setGlassEffect(bool value);
     void setFontSize(int value);
     void setShowDate(bool value);
     void setShowWeekday(bool value);
     void setShowSeconds(bool value);
     void setClock24Hour(bool value);
-    void setEdge(const QString &value);
     void setReserveSpace(bool value);
     void setAutoHide(bool value);
     void setTrayCollapsed(bool value);
@@ -125,12 +125,12 @@ Q_SIGNALS:
     void panelHeightChanged();
     void backgroundColorChanged();
     void opacityChanged();
+    void glassEffectChanged();
     void fontSizeChanged();
     void showDateChanged();
     void showWeekdayChanged();
     void showSecondsChanged();
     void clock24HourChanged();
-    void edgeChanged();
     void reserveSpaceChanged();
     void autoHideChanged();
     void trayCollapsedChanged();
@@ -164,15 +164,15 @@ private:
     QHash<QString, QVariant> m_pendingConfig;
     bool m_loadingConfig = false;
 
-    int m_panelHeight = 26;
+    int m_panelHeight = 30;
     QString m_backgroundColor = QStringLiteral("#111318");
     qreal m_opacity = 0.82;
+    bool m_glassEffect = true;
     int m_fontSize = 12;
     bool m_showDate = true;
     bool m_showWeekday = true;
     bool m_showSeconds = false;
     bool m_clock24Hour = true;
-    QString m_edge = QStringLiteral("top");
     bool m_reserveSpace = true;
     bool m_autoHide = false;
     bool m_trayCollapsed = false;

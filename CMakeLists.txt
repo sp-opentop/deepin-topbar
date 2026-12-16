@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(deepin-topbar VERSION 1.0.0 LANGUAGES CXX)
+project(deepin-topbar VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,8 +41,8 @@ target_include_directories(dde-topbar PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.0~beta")
-set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.0 beta")
+set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.1")
+set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.1")
 
 target_compile_definitions(dde-topbar PRIVATE
     DEEPIN_TOPBAR_VERSION="${DEEPIN_TOPBAR_DISPLAY_VERSION}"
