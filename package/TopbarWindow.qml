@@ -57,8 +57,6 @@ Window {
     readonly property color pressedColor: lightForeground
                                          ? Qt.rgba(1, 1, 1, 0.22)
                                          : Qt.rgba(0, 0, 0, 0.16)
-    readonly property color borderColor: lightForeground ? "#ffffff" : "#000000"
-    readonly property real borderOpacity: lightForeground ? 0.10 : 0.05
 
     // Scale controls and icons proportionally when the configured panel
     // height changes, using the original compact 26 px bar as the reference.
@@ -548,10 +546,7 @@ Window {
             anchors.fill: parent
             fillColor: Applet.effectiveBackgroundColor
             fillOpacity: Applet.effectiveOpacity
-            glassEffect: Applet.glassEffect
             darkTheme: root.lightForeground
-            borderColor: root.borderColor
-            borderOpacity: root.borderOpacity
         }
 
         Item {

@@ -12,7 +12,6 @@ Item {
         anchors.fill: parent
         tintColor: Applet.effectiveBackgroundColor
         tintOpacity: root.surfaceOpacity
-        glass: Applet.glassEffect
         darkTheme: root.darkTheme
         cornerRadius: root.cornerRadius
     }

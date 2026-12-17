@@ -265,7 +265,7 @@ PanelPopup {
 
             SettingSwitch {
                 width: parent.width
-                label: "液态玻璃（背景模糊与玻璃高光）"
+                label: "液态玻璃（背景模糊）"
                 checked: !!Applet.glassEffect
                 labelColor: root.primaryText
                 accentColor: root.accentColor
