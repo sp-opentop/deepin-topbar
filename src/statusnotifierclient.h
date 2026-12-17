@@ -47,6 +47,8 @@ Q_SIGNALS:
 private Q_SLOTS:
     void onItemRegistered(const QString &serviceOrPath);
     void onItemUnregistered(const QString &serviceOrPath);
+    void onItemChanged();
+    void onItemStatusChanged(const QString &status);
 
 private:
     struct ItemInfo {
@@ -63,6 +65,7 @@ private:
         QString menuPath;
         bool itemIsMenu = false;
         bool isInputMethod = false;
+        int iconRetryCount = 0;
     };
 
     struct MenuNode {
@@ -73,6 +76,7 @@ private:
 
     void refreshList();
     void requestItem(const ItemInfo &item);
+    void scheduleIconRetry(const QString &key);
     void setAvailable(bool available);
     void rebuildModels();
     QVariantMap itemToVariant(const ItemInfo &item) const;
@@ -97,4 +101,5 @@ private:
     bool m_listPending = false;
     QTimer m_refreshTimer;
     QTimer m_pollTimer;
+    QTimer m_iconRetryTimer;
 };

@@ -8,11 +8,13 @@ Rectangle {
     property bool danger: false
     property bool primary: false
     property color foregroundColor: "#ffffff"
+    property color fillColor: "transparent"
     property color accentColor: "#3b82f6"
     property color hoverColor: Qt.rgba(1, 1, 1, 0.12)
     property color pressedColor: Qt.rgba(1, 1, 1, 0.20)
     property int fontSize: 13
     property int horizontalPadding: 12
+    property int textAlignment: Text.AlignLeft
 
     signal clicked()
 
@@ -23,7 +25,7 @@ Rectangle {
            ? (primary ? Qt.darker(accentColor, 1.18) : pressedColor)
            : mouse.containsMouse
              ? (primary ? Qt.lighter(accentColor, 1.08) : hoverColor)
-             : (primary ? accentColor : "transparent")
+             : (primary ? accentColor : fillColor)
 
     Behavior on color {
         ColorAnimation { duration: 100 }
@@ -36,6 +38,7 @@ Rectangle {
         anchors.rightMargin: root.checked ? 28 : root.horizontalPadding
         anchors.verticalCenter: parent.verticalCenter
         text: root.text
+        horizontalAlignment: root.textAlignment
         color: root.primary ? "#ffffff"
                             : (root.danger ? "#ff6b6b" : root.foregroundColor)
         font.pixelSize: root.fontSize

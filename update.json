@@ -1,0 +1,7 @@
+{
+  "version": "1.3",
+  "publishedAt": "2026-12-17",
+  "notes": "1. 新增关于页面中的更新说明展示。\n2. 支持自动与手动检查更新。\n3. 发现新版本后可打开下载页面，并支持已读更新提醒。\n4. 优化更新提示与界面细节。",
+  "url": "https://dl.opensp.top/deepin-topbar_1.3_amd64.deb",
+  "releaseUrl": "https://github.com/sp-opentop/deepin-topbar"
+}

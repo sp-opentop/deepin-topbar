@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -35,6 +36,7 @@ constexpr auto kMenuInterface = "com.canonical.dbusmenu";
 constexpr auto kPropsInterface = "org.freedesktop.DBus.Properties";
 
 constexpr int kDBusTimeoutMs = 900;
+constexpr int kIconRetryDelaysMs[] = {250, 800, 1800, 4000};
 
 QDBusMessage propertiesGetAll(const QString &service, const QString &path,
                               const QString &interface)
@@ -80,6 +82,25 @@ QString objectPathFromValue(const QVariant &value)
         return inner.toString();
     }
     return value.toString();
+}
+
+bool imageHasVisiblePixels(const QImage &source)
+{
+    if (source.isNull())
+        return false;
+    const QImage image = source.format() == QImage::Format_ARGB32
+        ? source
+        : source.convertToFormat(QImage::Format_ARGB32);
+    if (image.isNull())
+        return false;
+    for (int y = 0; y < image.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            if (qAlpha(line[x]) != 0)
+                return true;
+        }
+    }
+    return false;
 }
 
 QImage imageFromPixmapVariant(const QVariant &value)
@@ -129,6 +150,11 @@ QImage imageFromPixmapVariant(const QVariant &value)
                 line[x] = qRgba(red, green, blue, alpha);
             }
         }
+        // Some tray applications (WeChat, for example) publish transparent
+        // placeholder pixmaps while their main window is hidden. Treat those
+        // as missing instead of rendering an invisible tray item.
+        if (!imageHasVisiblePixels(image))
+            continue;
         best = image;
         bestDistance = distance;
         bestSize = size;
@@ -187,6 +213,52 @@ QString iconFromFileOrTheme(const QString &iconName, const QString &iconThemePat
     return {};
 }
 
+QString knownApplicationIcon(const QString &id, const QString &title)
+{
+    const QString normalizedId = id.trimmed().toLower();
+    const QString normalizedTitle = title.trimmed().toLower();
+    const bool isWeChat = normalizedId == QStringLiteral("wechat")
+        || normalizedId == QStringLiteral("weixin")
+        || normalizedId == QStringLiteral("com.tencent.wechat")
+        || normalizedTitle == QStringLiteral("wechat")
+        || normalizedTitle == QStringLiteral("weixin")
+        || normalizedTitle == QStringLiteral("微信");
+    if (!isWeChat)
+        return {};
+
+    // WeChat's StatusNotifierItem often starts with an empty IconName and a
+    // transparent IconPixmap. Use the application icon as a stable fallback
+    // until it publishes real pixels.
+    const QStringList themeNames = {
+        QStringLiteral("com.tencent.wechat"),
+        QStringLiteral("wechat"),
+    };
+    for (const QString &name : themeNames) {
+        const QString data = iconFromFileOrTheme(name, {});
+        if (!data.isEmpty())
+            return data;
+    }
+
+    const QStringList files = {
+        QStringLiteral("/opt/apps/com.tencent.wechat/entries/icons/"
+                       "hicolor/64x64/apps/com.tencent.wechat.png"),
+        QStringLiteral("/opt/apps/com.tencent.wechat/entries/icons/"
+                       "hicolor/48x48/apps/com.tencent.wechat.png"),
+        QStringLiteral("/usr/share/icons/hicolor/64x64/apps/com.tencent.wechat.png"),
+        QStringLiteral("/usr/share/icons/hicolor/48x48/apps/com.tencent.wechat.png"),
+        QStringLiteral("/usr/share/icons/bloom/apps/48/wechat.svg"),
+        QStringLiteral("/usr/share/icons/vintage/apps/48/wechat.svg"),
+    };
+    for (const QString &file : files) {
+        if (!QFileInfo::exists(file))
+            continue;
+        const QString data = iconFromFileOrTheme(file, {});
+        if (!data.isEmpty())
+            return data;
+    }
+    return {};
+}
+
 template<typename Handler>
 void watchAsyncCall(QObject *context, const QDBusPendingCall &call, Handler &&handler)
 {
@@ -214,6 +286,9 @@ StatusNotifierClient::StatusNotifierClient(QObject *parent)
 
     m_pollTimer.setInterval(7000);
     connect(&m_pollTimer, &QTimer::timeout, this, &StatusNotifierClient::refresh);
+
+    m_iconRetryTimer.setSingleShot(true);
+    connect(&m_iconRetryTimer, &QTimer::timeout, this, &StatusNotifierClient::refresh);
 }
 
 void StatusNotifierClient::start()
@@ -232,6 +307,21 @@ void StatusNotifierClient::start()
                     QString::fromLatin1(kWatcherInterface),
                     QStringLiteral("StatusNotifierItemUnregistered"),
                     this, SLOT(onItemUnregistered(QString)));
+
+        // StatusNotifierItem has no watcher-level update signal. Subscribe to
+        // item change signals globally so late icons and titles are picked up
+        // immediately instead of waiting for the next poll.
+        const QString itemInterface = QString::fromLatin1(kItemInterface);
+        bus.connect(QString(), QString(), itemInterface, QStringLiteral("NewIcon"),
+                    this, SLOT(onItemChanged()));
+        bus.connect(QString(), QString(), itemInterface, QStringLiteral("NewAttentionIcon"),
+                    this, SLOT(onItemChanged()));
+        bus.connect(QString(), QString(), itemInterface, QStringLiteral("NewOverlayIcon"),
+                    this, SLOT(onItemChanged()));
+        bus.connect(QString(), QString(), itemInterface, QStringLiteral("NewTitle"),
+                    this, SLOT(onItemChanged()));
+        bus.connect(QString(), QString(), itemInterface, QStringLiteral("NewStatus"),
+                    this, SLOT(onItemStatusChanged(QString)));
     }
 
     m_pollTimer.start();
@@ -247,6 +337,17 @@ void StatusNotifierClient::onItemRegistered(const QString &serviceOrPath)
 void StatusNotifierClient::onItemUnregistered(const QString &serviceOrPath)
 {
     Q_UNUSED(serviceOrPath)
+    m_refreshTimer.start();
+}
+
+void StatusNotifierClient::onItemChanged()
+{
+    m_refreshTimer.start();
+}
+
+void StatusNotifierClient::onItemStatusChanged(const QString &status)
+{
+    Q_UNUSED(status)
     m_refreshTimer.start();
 }
 
@@ -375,12 +476,16 @@ void StatusNotifierClient::requestItem(const ItemInfo &item)
         auto found = m_items.find(key);
         if (found == m_items.end())
             return;
-        if (reply.type() != QDBusMessage::ReplyMessage)
+        if (reply.type() != QDBusMessage::ReplyMessage) {
+            scheduleIconRetry(key);
             return;
+        }
 
         const QVariantMap properties = propertyMapFromReply(reply);
-        if (properties.isEmpty())
+        if (properties.isEmpty()) {
+            scheduleIconRetry(key);
             return;
+        }
 
         ItemInfo &current = found.value();
         current.id = properties.value(QStringLiteral("Id")).toString();
@@ -393,21 +498,45 @@ void StatusNotifierClient::requestItem(const ItemInfo &item)
         current.itemIsMenu = properties.value(QStringLiteral("ItemIsMenu")).toBool();
         current.isInputMethod = looksLikeInputMethod(current.id, rawTitle, current.iconName);
         current.iconData = iconForItem(current, properties);
+        if (current.iconData.isEmpty())
+            scheduleIconRetry(key);
+        else
+            current.iconRetryCount = 0;
         current.label = deriveInputLabel(current);
         rebuildModels();
     });
 }
 
+void StatusNotifierClient::scheduleIconRetry(const QString &key)
+{
+    auto found = m_items.find(key);
+    if (found == m_items.end())
+        return;
+    ItemInfo &item = found.value();
+    constexpr int retryCount = static_cast<int>(std::size(kIconRetryDelaysMs));
+    if (item.iconRetryCount >= retryCount)
+        return;
+
+    const int delay = kIconRetryDelaysMs[item.iconRetryCount];
+    ++item.iconRetryCount;
+    if (!m_iconRetryTimer.isActive() || m_iconRetryTimer.remainingTime() > delay)
+        m_iconRetryTimer.start(delay);
+}
+
 QString StatusNotifierClient::friendlyTitle(const QString &id, const QString &title)
 {
+    if (id.compare(QStringLiteral("wechat"), Qt::CaseInsensitive) == 0
+        || id.compare(QStringLiteral("weixin"), Qt::CaseInsensitive) == 0
+        || title.compare(QStringLiteral("wechat"), Qt::CaseInsensitive) == 0
+        || title.compare(QStringLiteral("weixin"), Qt::CaseInsensitive) == 0) {
+        return QStringLiteral("微信");
+    }
     if (!title.isEmpty())
         return title;
     if (id.contains(QStringLiteral("chrome_status_icon"), Qt::CaseInsensitive))
         return QStringLiteral("Google Chrome");
     if (id.contains(QStringLiteral("lark_status_icon"), Qt::CaseInsensitive))
         return QStringLiteral("飞书");
-    if (id.compare(QStringLiteral("wechat"), Qt::CaseInsensitive) == 0)
-        return QStringLiteral("微信");
     if (id.compare(QStringLiteral("toolbox"), Qt::CaseInsensitive) == 0)
         return QStringLiteral("JetBrains Toolbox");
     if (id.compare(QStringLiteral("uuyc"), Qt::CaseInsensitive) == 0)
@@ -446,7 +575,7 @@ QString StatusNotifierClient::deriveInputLabel(const ItemInfo &item)
 QString StatusNotifierClient::iconForItem(const ItemInfo &item, const QVariantMap &properties)
 {
     QImage attentionImage;
-    QVariant attentionPixmap = properties.value(QStringLiteral("AttentionIconPixmap"));
+    const QVariant attentionPixmap = properties.value(QStringLiteral("AttentionIconPixmap"));
     if (item.status == QStringLiteral("NeedsAttention") && attentionPixmap.isValid())
         attentionImage = imageFromPixmapVariant(attentionPixmap);
 
@@ -463,25 +592,40 @@ QString StatusNotifierClient::iconForItem(const ItemInfo &item, const QVariantMa
         if (cached != m_iconCache.constEnd())
             return cached.value();
         const QString data = imageToDataUrl(image);
-        m_iconCache.insert(cacheKey, data);
+        if (!data.isEmpty())
+            m_iconCache.insert(cacheKey, data);
         return data;
     }
 
+    const QString attentionName = properties.value(QStringLiteral("AttentionIconName")).toString();
+    const QString overlayName = properties.value(QStringLiteral("OverlayIconName")).toString();
     const QString themeCacheKey = QStringLiteral("theme:")
-        + item.iconThemePath + QLatin1Char('|') + item.iconName;
+        + item.service + QLatin1Char('/') + item.path
+        + QLatin1Char('|') + item.status
+        + QLatin1Char('|') + item.iconThemePath
+        + QLatin1Char('|') + item.iconName
+        + QLatin1Char('|') + attentionName
+        + QLatin1Char('|') + overlayName
+        + QLatin1Char('|') + item.id;
     const auto cached = m_iconCache.constFind(themeCacheKey);
     if (cached != m_iconCache.constEnd())
         return cached.value();
 
     QString data = iconFromFileOrTheme(item.iconName, item.iconThemePath);
-    if (data.isEmpty() && item.status == QStringLiteral("NeedsAttention")) {
-        const QString attentionName = properties.value(QStringLiteral("AttentionIconName")).toString();
+    if (data.isEmpty() && item.status == QStringLiteral("NeedsAttention"))
         data = iconFromFileOrTheme(attentionName, item.iconThemePath);
-    }
     if (data.isEmpty())
-        data = iconFromFileOrTheme(properties.value(QStringLiteral("OverlayIconName")).toString(),
-                                   item.iconThemePath);
-    m_iconCache.insert(themeCacheKey, data);
+        data = iconFromFileOrTheme(overlayName, item.iconThemePath);
+    if (data.isEmpty())
+        data = knownApplicationIcon(item.id, item.title);
+    if (data.isEmpty() && !item.id.isEmpty())
+        data = iconFromFileOrTheme(item.id, item.iconThemePath);
+    if (data.isEmpty() && !item.title.isEmpty())
+        data = iconFromFileOrTheme(item.title, item.iconThemePath);
+
+    // Never cache an empty lookup: the item may publish its icon later.
+    if (!data.isEmpty())
+        m_iconCache.insert(themeCacheKey, data);
     return data;
 }
 

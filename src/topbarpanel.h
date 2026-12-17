@@ -7,6 +7,7 @@
 #include "panel.h"
 #include "statusnotifierclient.h"
 #include "systemstatus.h"
+#include "updatechecker.h"
 #include "x11windowtracker.h"
 
 #include <QDate>
@@ -45,16 +46,19 @@ class TopbarPanel final : public DPanel
     Q_PROPERTY(bool clock24Hour READ clock24Hour WRITE setClock24Hour NOTIFY clock24HourChanged FINAL)
     Q_PROPERTY(bool reserveSpace READ reserveSpace WRITE setReserveSpace NOTIFY reserveSpaceChanged FINAL)
     Q_PROPERTY(bool autoHide READ autoHide WRITE setAutoHide NOTIFY autoHideChanged FINAL)
+    Q_PROPERTY(bool autoCheckUpdates READ autoCheckUpdates WRITE setAutoCheckUpdates NOTIFY autoCheckUpdatesChanged FINAL)
     Q_PROPERTY(bool trayCollapsed READ trayCollapsed WRITE setTrayCollapsed NOTIFY trayCollapsedChanged FINAL)
     Q_PROPERTY(QStringList trayOrder READ trayOrder NOTIFY trayLayoutChanged FINAL)
     Q_PROPERTY(int trayResidentCount READ trayResidentCount NOTIFY trayLayoutChanged FINAL)
     Q_PROPERTY(QString foregroundColor READ foregroundColor NOTIFY foregroundColorChanged FINAL)
     Q_PROPERTY(bool configAvailable READ configAvailable NOTIFY configAvailabilityChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
+    Q_PROPERTY(QString currentUserName READ currentUserName CONSTANT FINAL)
     Q_PROPERTY(X11WindowTracker *windowTracker READ windowTracker CONSTANT FINAL)
     Q_PROPERTY(ChromiumTabProvider *chromiumTabProvider READ chromiumTabProvider CONSTANT FINAL)
     Q_PROPERTY(SystemStatus *systemStatus READ systemStatus CONSTANT FINAL)
     Q_PROPERTY(StatusNotifierClient *trayClient READ trayClient CONSTANT FINAL)
+    Q_PROPERTY(UpdateChecker *updateChecker READ updateChecker CONSTANT FINAL)
 
     Q_PROPERTY(QString timeText READ timeText NOTIFY clockChanged FINAL)
     Q_PROPERTY(QString dateText READ dateText NOTIFY clockChanged FINAL)
@@ -88,16 +92,19 @@ public:
     bool clock24Hour() const { return m_clock24Hour; }
     bool reserveSpace() const { return m_reserveSpace; }
     bool autoHide() const { return m_autoHide; }
+    bool autoCheckUpdates() const { return m_autoCheckUpdates; }
     bool trayCollapsed() const { return m_trayCollapsed; }
     QStringList trayOrder() const { return m_trayOrder; }
     int trayResidentCount() const { return m_trayResidentCount; }
     QString foregroundColor() const;
     bool configAvailable() const;
     QString version() const { return QStringLiteral(DEEPIN_TOPBAR_VERSION); }
+    QString currentUserName() const { return m_currentUserName; }
     X11WindowTracker *windowTracker() const { return m_windowTracker; }
     ChromiumTabProvider *chromiumTabProvider() const { return m_chromiumTabProvider; }
     SystemStatus *systemStatus() const { return m_systemStatus; }
     StatusNotifierClient *trayClient() const { return m_trayClient; }
+    UpdateChecker *updateChecker() const { return m_updateChecker; }
 
     QString timeText() const { return m_timeText; }
     QString dateText() const { return m_dateText; }
@@ -120,6 +127,7 @@ public:
     void setClock24Hour(bool value);
     void setReserveSpace(bool value);
     void setAutoHide(bool value);
+    void setAutoCheckUpdates(bool value);
     void setTrayCollapsed(bool value);
 
     Q_INVOKABLE int horizontalOverscan(const QString &screenName, int logicalWidth, qreal dpr) const;
@@ -149,6 +157,7 @@ Q_SIGNALS:
     void clock24HourChanged();
     void reserveSpaceChanged();
     void autoHideChanged();
+    void autoCheckUpdatesChanged();
     void trayCollapsedChanged();
     void trayLayoutChanged();
     void foregroundColorChanged();
@@ -185,6 +194,7 @@ private:
     ChromiumTabProvider *m_chromiumTabProvider = nullptr;
     SystemStatus *m_systemStatus = nullptr;
     StatusNotifierClient *m_trayClient = nullptr;
+    UpdateChecker *m_updateChecker = nullptr;
     QTimer m_clockTimer;
     QTimer m_configSaveTimer;
     QHash<QString, QVariant> m_pendingConfig;
@@ -209,9 +219,11 @@ private:
     bool m_clock24Hour = true;
     bool m_reserveSpace = true;
     bool m_autoHide = false;
+    bool m_autoCheckUpdates = true;
     bool m_trayCollapsed = false;
     QStringList m_trayOrder;
     int m_trayResidentCount = 3;
+    QString m_currentUserName;
 
     QString m_timeText;
     QString m_dateText;

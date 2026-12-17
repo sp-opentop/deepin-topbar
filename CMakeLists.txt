@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(deepin-topbar VERSION 1.2.0 LANGUAGES CXX)
+project(deepin-topbar VERSION 1.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Network Qml Quick)
 find_package(DDEShell REQUIRED)
 find_package(Dtk6 REQUIRED COMPONENTS Core DConfig Gui)
 find_package(PkgConfig REQUIRED)
@@ -35,6 +35,8 @@ add_library(dde-topbar SHARED
     src/systemstatus.cpp
     src/statusnotifierclient.h
     src/statusnotifierclient.cpp
+    src/updatechecker.h
+    src/updatechecker.cpp
     src/x11screenmetrics.h
     src/x11screenmetrics.cpp
 )
@@ -43,8 +45,8 @@ target_include_directories(dde-topbar PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.2")
-set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.2")
+set(DEEPIN_TOPBAR_PACKAGE_VERSION "1.3")
+set(DEEPIN_TOPBAR_DISPLAY_VERSION "1.3")
 
 target_compile_definitions(dde-topbar PRIVATE
     DEEPIN_TOPBAR_VERSION="${DEEPIN_TOPBAR_DISPLAY_VERSION}"
@@ -57,6 +59,7 @@ target_link_libraries(dde-topbar PRIVATE
     Qt6::Core
     Qt6::DBus
     Qt6::Gui
+    Qt6::Network
     Qt6::Qml
     Qt6::Quick
     PkgConfig::XCB
@@ -118,4 +121,19 @@ if(BUILD_TESTING)
         PkgConfig::X11
     )
     add_test(NAME x11screenmetrics COMMAND test-x11screenmetrics)
+
+    add_executable(test-updatechecker
+        tests/test_updatechecker.cpp
+        src/updatechecker.cpp
+        src/updatechecker.h
+    )
+    target_include_directories(test-updatechecker PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(test-updatechecker PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Network
+    )
+    add_test(NAME updatechecker COMMAND test-updatechecker)
 endif()

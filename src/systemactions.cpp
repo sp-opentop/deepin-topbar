@@ -5,11 +5,61 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusVariant>
 #include <QDebug>
+#include <QDir>
 
 namespace {
 
 constexpr int kDBusTimeoutMs = 2500;
+constexpr int kAccountsTimeoutMs = 1000;
+
+QString unwrappedString(const QVariant &value)
+{
+    QVariant scalar = value;
+    if (scalar.metaType() == QMetaType::fromType<QDBusVariant>())
+        scalar = scalar.value<QDBusVariant>().variant();
+    return scalar.toString().trimmed();
+}
+
+QString accountsDisplayName(const QString &loginName)
+{
+    const QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected() || loginName.isEmpty())
+        return {};
+
+    QDBusMessage findMessage = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Accounts"),
+        QStringLiteral("/org/freedesktop/Accounts"),
+        QStringLiteral("org.freedesktop.Accounts"),
+        QStringLiteral("FindUserByName"));
+    findMessage << loginName;
+    const QDBusMessage findReply = bus.call(findMessage, QDBus::Block, kAccountsTimeoutMs);
+    if (findReply.type() != QDBusMessage::ReplyMessage || findReply.arguments().isEmpty())
+        return {};
+
+    QVariant objectPathValue = findReply.arguments().constFirst();
+    if (objectPathValue.metaType() == QMetaType::fromType<QDBusVariant>())
+        objectPathValue = objectPathValue.value<QDBusVariant>().variant();
+    const QString objectPath = objectPathValue.metaType() == QMetaType::fromType<QDBusObjectPath>()
+        ? objectPathValue.value<QDBusObjectPath>().path()
+        : objectPathValue.toString();
+    if (objectPath.isEmpty())
+        return {};
+
+    QDBusMessage getMessage = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Accounts"),
+        objectPath,
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get"));
+    getMessage << QStringLiteral("org.freedesktop.Accounts.User")
+               << QStringLiteral("RealName");
+    const QDBusMessage getReply = bus.call(getMessage, QDBus::Block, kAccountsTimeoutMs);
+    if (getReply.type() != QDBusMessage::ReplyMessage || getReply.arguments().isEmpty())
+        return {};
+    return unwrappedString(getReply.arguments().constFirst());
+}
 
 bool callMethod(const QDBusConnection &bus,
                 const QString &service,
@@ -199,4 +249,13 @@ bool SystemActions::perform(const QString &action, QString *error)
     if (error)
         *error = QStringLiteral("未知操作");
     return false;
+}
+
+QString SystemActions::currentUserDisplayName()
+{
+    const QString loginName = qEnvironmentVariable("USER").trimmed().isEmpty()
+        ? QDir::home().dirName()
+        : qEnvironmentVariable("USER").trimmed();
+    const QString realName = accountsDisplayName(loginName);
+    return realName.isEmpty() ? loginName : realName;
 }

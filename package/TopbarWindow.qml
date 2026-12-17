@@ -116,7 +116,6 @@ Window {
                                          || statusPopup.popupVisible
                                          || trayMenuPopup.popupVisible
                                          || menuPopup.popupVisible
-                                         || powerPopup.popupVisible
                                          || settingsPopup.popupVisible
                                          || aboutPopup.popupVisible
     readonly property bool revealed: !Applet.autoHide || revealOverride || anyPopupOpen
@@ -455,8 +454,6 @@ Window {
             trayMenuPopup.close()
         if (menuPopup.popupVisible)
             menuPopup.close()
-        if (powerPopup.popupVisible)
-            powerPopup.close()
         if (settingsPopup.popupVisible)
             settingsPopup.close()
         if (aboutPopup.popupVisible)
@@ -542,7 +539,6 @@ Window {
     Connections { target: statusPopup; function onPopupVisibleChanged() { if (!statusPopup.popupVisible) root.notePopupClosed(statusPopup) } }
     Connections { target: trayMenuPopup; function onPopupVisibleChanged() { if (!trayMenuPopup.popupVisible) root.notePopupClosed(trayMenuPopup) } }
     Connections { target: menuPopup; function onPopupVisibleChanged() { if (!menuPopup.popupVisible) root.notePopupClosed(menuPopup) } }
-    Connections { target: powerPopup; function onPopupVisibleChanged() { if (!powerPopup.popupVisible) root.notePopupClosed(powerPopup) } }
     Connections { target: settingsPopup; function onPopupVisibleChanged() { if (!settingsPopup.popupVisible) root.notePopupClosed(settingsPopup) } }
     Connections { target: aboutPopup; function onPopupVisibleChanged() { if (!aboutPopup.popupVisible) root.notePopupClosed(aboutPopup) } }
 
@@ -598,8 +594,23 @@ Window {
                     foregroundColor: root.foreground
                     hoverColor: root.hoverColor
                     pressedColor: root.pressedColor
-                    accessibleName: "顶栏菜单"
+                    accessibleName: Applet.updateChecker && Applet.updateChecker.hasUnseenUpdate
+                                    ? "顶栏菜单，发现新版本"
+                                    : "顶栏菜单"
                     onClicked: root.togglePopup(menuPopup)
+
+                    Rectangle {
+                        visible: Applet.updateChecker && Applet.updateChecker.hasUnseenUpdate
+                        anchors.right: parent.right
+                        anchors.rightMargin: root.snap(3)
+                        anchors.top: parent.top
+                        anchors.topMargin: root.snap(3)
+                        width: Math.max(5, root.snap(5))
+                        height: width
+                        radius: width / 2
+                        color: "#ff9f43"
+                        z: 20
+                    }
                 }
 
                 Rectangle {
@@ -1110,23 +1121,6 @@ Window {
                 aboutPopup.open()
             })
         }
-
-        onRequestPower: {
-            close()
-            Qt.callLater(function() {
-                root.lastPopup = null
-                if (root.popupCoordinator)
-                    root.popupCoordinator.popupRequested(root)
-                powerPopup.open()
-            })
-        }
-    }
-
-    PowerPopup {
-        id: powerPopup
-        popupWindow: screenPopupWindow
-        popupX: root.popupXFor(launcherButton, powerPopup, false)
-        popupY: root.popupYFor(powerPopup)
     }
 
     SettingsPopup {

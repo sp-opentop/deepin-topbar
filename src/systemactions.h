@@ -15,4 +15,5 @@ public:
     static bool suspend(QString *error = nullptr);
     static bool toggleLauncher(QString *error = nullptr);
     static bool perform(const QString &action, QString *error = nullptr);
+    static QString currentUserDisplayName();
 };

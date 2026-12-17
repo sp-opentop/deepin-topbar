@@ -126,7 +126,7 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: deepin-topbar contributors
 Installed-Size: $SIZE
-Depends: dde-shell (>= 2.0), libdde-shell (>= 2.0), libdtk6core, libdtk6gui, libdtk6declarative, libqt6core6, libqt6dbus6, libqt6gui6, libqt6qml6, libqt6quick6, libxcb1, libx11-6, libxrandr2, libxtst6, qml6-module-qtquick, qml6-module-qtquick-shapes, qml6-module-qtquick-window
+Depends: dde-shell (>= 2.0), libdde-shell (>= 2.0), libdtk6core, libdtk6gui, libdtk6declarative, libqt6core6, libqt6dbus6, libqt6gui6, libqt6network6, libqt6qml6, libqt6quick6, libxcb1, libx11-6, libxrandr2, libxtst6, qml6-module-qtquick, qml6-module-qtquick-shapes, qml6-module-qtquick-window
 Description: macOS-style X11 top bar panel plugin for DDE Shell
  Deepin top bar implemented as a native DDE Shell Panel plugin with a C++17
  backend and Qt Quick interface. It provides per-monitor X11 layers, active

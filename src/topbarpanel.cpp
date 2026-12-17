@@ -94,6 +94,8 @@ TopbarPanel::TopbarPanel(QObject *parent)
     m_chromiumTabProvider = new ChromiumTabProvider(m_windowTracker, this);
     m_systemStatus = new SystemStatus(this);
     m_trayClient = new StatusNotifierClient(this);
+    m_updateChecker = new UpdateChecker(version(), this);
+    m_currentUserName = SystemActions::currentUserDisplayName();
 
     m_clockTimer.setSingleShot(true);
     m_configSaveTimer.setSingleShot(true);
@@ -123,6 +125,7 @@ bool TopbarPanel::init()
     m_chromiumTabProvider->start();
     m_systemStatus->start();
     m_trayClient->start();
+    m_updateChecker->start();
 
     connect(this, &DApplet::rootObjectChanged, this, [this]() {
         if (!rootObject() || !window()) {
@@ -438,6 +441,11 @@ void TopbarPanel::loadConfig()
     const bool storedGlassEffect = read("glassEffect", true).toBool();
     const int storedFontSize = read("fontSize", kDefaultFontSize).toInt();
     const bool storedShowSeconds = read("showSeconds", false).toBool();
+    const bool autoCheckConfigAvailable = m_config && m_config->isValid()
+        && m_config->keyList().contains(QStringLiteral("autoCheckUpdates"));
+    const bool storedAutoCheckUpdates = autoCheckConfigAvailable
+        ? read("autoCheckUpdates", true).toBool()
+        : true;
     const bool legacyDefaults = storedHeight == 30
                              && storedColor.compare(QStringLiteral("#16171e"), Qt::CaseInsensitive) == 0
                              && qFuzzyCompare(storedOpacity, 0.62)
@@ -457,6 +465,7 @@ void TopbarPanel::loadConfig()
     setClock24Hour(read("clock24Hour", true).toBool());
     setReserveSpace(read("reserveSpace", true).toBool());
     setAutoHide(read("autoHide", false).toBool());
+    setAutoCheckUpdates(storedAutoCheckUpdates);
     setTrayCollapsed(read("trayCollapsed", false).toBool());
     applyTrayConfig();
     m_loadingConfig = false;
@@ -489,6 +498,7 @@ void TopbarPanel::applyDefaults()
     setClock24Hour(true);
     setReserveSpace(true);
     setAutoHide(false);
+    setAutoCheckUpdates(true);
     setTrayCollapsed(false);
     if (!m_trayOrder.isEmpty() || m_trayResidentCount != 3) {
         m_trayOrder.clear();
@@ -575,6 +585,8 @@ void TopbarPanel::onConfigValueChanged(const QString &key)
         setReserveSpace(value.toBool());
     else if (key == QStringLiteral("autoHide"))
         setAutoHide(value.toBool());
+    else if (key == QStringLiteral("autoCheckUpdates"))
+        setAutoCheckUpdates(value.toBool());
     else if (key == QStringLiteral("trayCollapsed"))
         setTrayCollapsed(value.toBool());
     else if (key == QStringLiteral("trayOrder")
@@ -720,6 +732,17 @@ void TopbarPanel::setAutoHide(bool value)
     m_autoHide = value;
     Q_EMIT autoHideChanged();
     queueConfigWrite(QStringLiteral("autoHide"), value);
+}
+
+void TopbarPanel::setAutoCheckUpdates(bool value)
+{
+    if (m_autoCheckUpdates == value)
+        return;
+    m_autoCheckUpdates = value;
+    if (m_updateChecker)
+        m_updateChecker->setAutoCheckEnabled(value);
+    Q_EMIT autoCheckUpdatesChanged();
+    queueConfigWrite(QStringLiteral("autoCheckUpdates"), value);
 }
 
 void TopbarPanel::setTrayCollapsed(bool value)
@@ -901,6 +924,8 @@ void TopbarPanel::restoreDefaults()
         m_config->setValue(QStringLiteral("clock24Hour"), m_clock24Hour);
         m_config->setValue(QStringLiteral("reserveSpace"), m_reserveSpace);
         m_config->setValue(QStringLiteral("autoHide"), m_autoHide);
+        if (m_config->keyList().contains(QStringLiteral("autoCheckUpdates")))
+            m_config->setValue(QStringLiteral("autoCheckUpdates"), m_autoCheckUpdates);
         m_config->setValue(QStringLiteral("trayCollapsed"), m_trayCollapsed);
         m_config->setValue(QStringLiteral("trayOrder"), m_trayOrder);
         m_config->setValue(QStringLiteral("trayResidentCount"), m_trayResidentCount);
