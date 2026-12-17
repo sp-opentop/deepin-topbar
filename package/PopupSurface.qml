@@ -14,5 +14,6 @@ Item {
         tintOpacity: root.surfaceOpacity
         darkTheme: root.darkTheme
         cornerRadius: root.cornerRadius
+        scrimFloor: 0.66
     }
 }

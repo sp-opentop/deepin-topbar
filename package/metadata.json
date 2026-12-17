@@ -1,6 +1,6 @@
 {
     "Plugin": {
-        "Version": "1.1",
+        "Version": "1.2",
         "Id": "org.deepin.ds.topbar",
         "Url": "main.qml",
         "ContainmentType": "Panel",

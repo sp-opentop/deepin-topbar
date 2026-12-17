@@ -107,29 +107,13 @@ PanelPopup {
 
             SettingSwitch {
                 width: parent.width
-                label: "跟随 Dock 透明度与配色（blendColor）"
+                label: "跟随系统设置"
                 checked: !!Applet.syncDockAppearance
                 labelColor: root.primaryText
                 accentColor: root.accentColor
                 trackOffColor: root.trackColor
                 hoverColor: root.hoverColor
                 onToggled: function(enabled) { Applet.syncDockAppearance = enabled }
-            }
-
-            Text {
-                visible: !!Applet.syncDockAppearance
-                width: parent.width
-                leftPadding: 6
-                rightPadding: 6
-                text: Applet.systemOpacityAvailable
-                      ? "Dock 透明度 " + Math.round(Applet.systemOpacity * 100)
-                        + "% → 顶栏 " + Math.round(Applet.effectiveOpacity * 100)
-                        + "%（低透明度自动保底，保证文字清晰）"
-                      : "暂未取得系统外观服务，暂时使用顶栏自己的透明度。"
-                color: root.mutedText
-                font.pixelSize: 10
-                wrapMode: Text.WordWrap
-                bottomPadding: 2
             }
 
             Item {
@@ -256,7 +240,7 @@ PanelPopup {
                 width: parent.width
                 leftPadding: 6
                 rightPadding: 6
-                text: "低透明度会自动增加玻璃底衬，保证文字清晰。"
+                text: "低透明度时自动增加文字与图标阴影，保证清晰。"
                 color: root.mutedText
                 font.pixelSize: 10
                 wrapMode: Text.WordWrap

@@ -163,6 +163,7 @@ private Q_SLOTS:
     void onAppearancePropertiesChanged(const QString &interfaceName,
                                        const QVariantMap &changedProperties,
                                        const QStringList &invalidatedProperties);
+    void onAppearanceChanged(const QString &type, const QString &value);
 
 private:
     void loadConfig();
@@ -171,11 +172,11 @@ private:
     void initAppearanceTracking();
     void refreshSystemAppearance();
     void updateSystemOpacity(qreal opacity);
+    void updateAppearanceTheme(const QString &themeName);
     void refreshSystemTheme();
     void queueConfigWrite(const QString &key, const QVariant &value);
     QString formatTime(const QTime &time) const;
     bool materialThemeDark() const;
-    static qreal mapDockOpacity(qreal opacity);
     static QString normalizeColor(const QString &value);
     static QStringList normalizeTrayOrder(const QStringList &order);
 
@@ -193,6 +194,9 @@ private:
     bool m_systemOpacityAvailable = false;
     bool m_systemDarkTheme = true;
     bool m_systemThemeKnown = false;
+    QString m_appearanceTheme;
+    bool m_appearanceThemeKnown = false;
+    bool m_appearanceDarkTheme = false;
 
     int m_panelHeight = 30;
     QString m_backgroundColor = QStringLiteral("#111318");

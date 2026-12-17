@@ -11,18 +11,16 @@ Item {
     property real tintOpacity: 0.82
     property bool darkTheme: true
     property real cornerRadius: 0
+    // Minimum composite opacity for surfaces that carry dense UI (popups).
+    // The top bar leaves this at 0 so its alpha matches Dock's blendColor.
+    property real scrimFloor: 0.0
     readonly property bool showBorder: root.cornerRadius > 0
 
     readonly property real tintAlpha: Math.max(0.0, Math.min(1.0, root.tintOpacity))
-    // A translucent tint alone cannot keep white text readable over a bright
-    // window. Enforce a neutral readability floor so the material stays dark
-    // in dark themes (and light in light themes) even at minimum opacity,
-    // while the backdrop blur and the user's tint hue remain visible.
-    readonly property real readabilityFloor: 0.66
     readonly property real contrastScrim: {
-        if (root.tintAlpha >= root.readabilityFloor)
+        if (root.scrimFloor <= 0 || root.tintAlpha >= root.scrimFloor)
             return 0
-        const remainingBackdrop = 1 - root.readabilityFloor
+        const remainingBackdrop = 1 - root.scrimFloor
         return Math.max(0, Math.min(0.70,
             1 - remainingBackdrop / Math.max(0.01, 1 - root.tintAlpha)))
     }

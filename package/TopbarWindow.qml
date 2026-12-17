@@ -15,6 +15,14 @@ Window {
                                         targetScreen.width,
                                         targetScreen.devicePixelRatio)
             : 0
+    readonly property real devicePixelRatio: targetScreen
+            ? Math.max(1, targetScreen.devicePixelRatio)
+            : Math.max(1, Screen.devicePixelRatio)
+    readonly property real pixelUnit: 1 / devicePixelRatio
+
+    function snap(value) {
+        return Math.round(value * devicePixelRatio) / devicePixelRatio
+    }
 
     readonly property var activeWindow: Applet.windowTracker.activeWindow
     readonly property var windowList: Applet.windowTracker.windows
@@ -51,6 +59,18 @@ Window {
     readonly property string systemFontFamily: systemFont.family
     readonly property bool lightForeground: Applet.foregroundColor === "#ffffff"
     readonly property color foreground: Applet.foregroundColor
+    // At low opacity, draw a crisp 1-device-pixel shadow copy behind light
+    // glyphs instead of rasterizing the whole content layer through a blur
+    // effect, which softened text and icons in dark mode.
+    readonly property real glyphShadowOpacity: {
+        if (!lightForeground)
+            return 0
+        const alpha = Math.max(0.0, Math.min(1.0, Applet.effectiveOpacity))
+        if (alpha >= 0.66)
+            return 0
+        return Math.min(0.58, (0.66 - alpha) / 0.46 * 0.55)
+    }
+    readonly property real glyphShadowOffset: pixelUnit
     readonly property color hoverColor: lightForeground
                                        ? Qt.rgba(1, 1, 1, 0.14)
                                        : Qt.rgba(0, 0, 0, 0.09)
@@ -64,10 +84,10 @@ Window {
                                                                 Applet.panelHeight * 24 / 26))
     readonly property real controlRadius: Math.max(4, Math.min(14,
                                                                 controlHeight * 5 / 24))
-    readonly property real trayIconSize: Math.max(11, Math.min(55,
-                                                                controlHeight * 16 / 24 - 1))
-    readonly property real systemIconSize: Math.max(12, Math.min(62,
-                                                                 controlHeight * 18 / 24 - 1))
+    readonly property real trayIconSize: snap(Math.max(11, Math.min(55,
+                                                                  controlHeight * 16 / 24 - 1)))
+    readonly property real systemIconSize: snap(Math.max(12, Math.min(62,
+                                                                   controlHeight * 18 / 24 - 1)))
     readonly property real systemControlWidth: Math.max(20, Math.min(90,
                                                                      controlHeight * 26 / 24))
     readonly property real dividerHeight: Math.max(10, Math.min(24,
@@ -75,7 +95,7 @@ Window {
     readonly property real textScale: controlHeight / 24
     readonly property real clockFontSize: Math.max(10, Math.min(42,
                                                                  Math.round(Applet.fontSize * textScale)))
-    readonly property int clockFontWeight: Font.Medium
+    readonly property int clockFontWeight: Font.Normal
 
     property bool revealOverride: false
     property var lastPopup: null
@@ -571,6 +591,8 @@ Window {
                     controlWidth: Math.round(root.controlHeight * 28 / 24)
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     kind: "launcher"
                     checked: menuPopup.popupVisible
                     foregroundColor: root.foreground
@@ -645,25 +667,31 @@ Window {
                             }
                         }
 
-                        Text {
+                        TopbarPaintedText {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, 200)
                             text: root.activeAppName
                             color: root.foreground
-                            font.family: root.systemFontFamily
-                            font.pixelSize: Math.max(10, Applet.fontSize)
-                            font.bold: true
-                            elide: Text.ElideRight
+                            fontFamily: root.systemFontFamily
+                            pixelSize: Math.max(10, Applet.fontSize)
+                            fontWeight: Font.Medium
+                            maximumWidth: 200
+                            shadowColor: "#000000"
+                            shadowOpacity: root.glyphShadowOpacity
+                            shadowOffset: root.glyphShadowOffset
                         }
 
-                        Text {
+                        TopbarPaintedText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "▾"
                             color: root.foreground
                             opacity: 0.62
-                            font.family: root.systemFontFamily
-                            font.pixelSize: Math.max(9, Math.min(22,
-                                                                  Math.round(root.controlHeight * 9 / 24)))
+                            fontFamily: root.systemFontFamily
+                            pixelSize: Math.max(9, Math.min(22,
+                                                           Math.round(root.controlHeight * 9 / 24)))
+                            fontWeight: Font.Normal
+                            shadowColor: "#000000"
+                            shadowOpacity: root.glyphShadowOpacity
+                            shadowOffset: root.glyphShadowOffset
                         }
                     }
 
@@ -725,6 +753,8 @@ Window {
                     controlWidth: Math.max(18, Math.round(root.controlHeight * 20 / 24))
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     kind: Applet.trayCollapsed ? "chevron-left" : "chevron-right"
                     checked: root.hasCollapsibleTrayItems && root.trayDragActive
                              && root.trayDragCollapsible
@@ -810,6 +840,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     anchors.verticalCenter: parent.verticalCenter
                     kind: Applet.systemStatus.networkOnline
                           ? (Applet.systemStatus.networkType === "ethernet" ? "ethernet" : "wifi")
@@ -827,6 +859,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     visible: Applet.systemStatus.bluetoothAvailable
                     anchors.verticalCenter: parent.verticalCenter
                     kind: Applet.systemStatus.bluetoothEnabled ? "bluetooth" : "bluetooth-off"
@@ -843,6 +877,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     anchors.verticalCenter: parent.verticalCenter
                     kind: (Applet.systemStatus.muted || Applet.systemStatus.volume === 0)
                           ? "volume-mute"
@@ -861,6 +897,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     visible: Applet.systemStatus.batteryAvailable
                     anchors.verticalCenter: parent.verticalCenter
                     kind: "battery"
@@ -887,6 +925,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     kind: "search"
                     foregroundColor: root.foreground
                     hoverColor: root.hoverColor
@@ -900,6 +940,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     kind: "notification"
                     foregroundColor: root.foreground
                     hoverColor: root.hoverColor
@@ -913,6 +955,8 @@ Window {
                     controlWidth: root.systemControlWidth
                     controlHeight: root.controlHeight
                     iconSize: root.systemIconSize
+                    shadowOpacity: root.glyphShadowOpacity
+                    shadowOffset: root.glyphShadowOffset
                     kind: "control"
                     foregroundColor: root.foreground
                     hoverColor: root.hoverColor
@@ -948,30 +992,34 @@ Window {
                     Row {
                         id: clockRow
                         anchors.centerIn: parent
-                        // Hardware curve rendering keeps enlarged digits smooth
-                        // at fractional DPI and avoids RGB subpixel fringes.
+                        // Native hinted rasterization matches the Dock's QLabel
+                        // crispness, avoiding the soft edges of CurveRendering.
                         spacing: Math.max(5, Math.min(10, Math.round(root.controlHeight * 5 / 24)))
 
-                        Text {
+                        TopbarPaintedText {
                             visible: Applet.dateText.length > 0
                             anchors.verticalCenter: parent.verticalCenter
                             text: Applet.dateText
                             color: root.foreground
                             opacity: 0.84
-                            renderType: Text.CurveRendering
-                            font.family: root.systemFontFamily
-                            font.pixelSize: root.clockFontSize
-                            font.weight: root.clockFontWeight
+                            fontFamily: root.systemFontFamily
+                            pixelSize: root.clockFontSize
+                            fontWeight: root.clockFontWeight
+                            shadowColor: "#000000"
+                            shadowOpacity: root.glyphShadowOpacity
+                            shadowOffset: root.glyphShadowOffset
                         }
 
-                        Text {
+                        TopbarPaintedText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Applet.timeText
                             color: root.foreground
-                            renderType: Text.CurveRendering
-                            font.family: root.systemFontFamily
-                            font.pixelSize: root.clockFontSize
-                            font.weight: root.clockFontWeight
+                            fontFamily: root.systemFontFamily
+                            pixelSize: root.clockFontSize
+                            fontWeight: root.clockFontWeight
+                            shadowColor: "#000000"
+                            shadowOpacity: root.glyphShadowOpacity
+                            shadowOffset: root.glyphShadowOffset
                         }
                     }
 

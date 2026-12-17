@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "topbarpanel.h"
+#include "topbartextitem.h"
 
 #include "lunarcalendar.h"
 #include "systemactions.h"
@@ -39,7 +40,6 @@ constexpr qreal kMinOpacity = 0.15;
 constexpr qreal kMaxOpacity = 1.0;
 constexpr auto kDefaultColor = "#111318";
 constexpr qreal kMinDockOpacity = 0.2;
-constexpr qreal kReadableTopbarOpacity = 0.66;
 
 constexpr auto kConfigAppId = "org.deepin.dde.shell";
 constexpr auto kConfigId = "org.deepin.ds.topbar";
@@ -56,6 +56,14 @@ qreal dbusNumber(const QVariant &value)
     bool ok = false;
     const qreal number = scalar.toDouble(&ok);
     return ok ? number : -1.0;
+}
+
+QString dbusString(const QVariant &value)
+{
+    QVariant scalar = value;
+    if (scalar.typeId() == qMetaTypeId<QDBusVariant>())
+        scalar = scalar.value<QDBusVariant>().variant();
+    return scalar.toString();
 }
 
 QStringList stringListFromVariant(const QVariant &value)
@@ -78,6 +86,10 @@ QStringList stringListFromVariant(const QVariant &value)
 TopbarPanel::TopbarPanel(QObject *parent)
     : DPanel(parent)
 {
+    static const int textItemType = qmlRegisterType<TopbarTextItem>(
+            "org.deepin.topbar", 1, 0, "TopbarText");
+    Q_UNUSED(textItemType);
+
     m_windowTracker = new X11WindowTracker(this);
     m_chromiumTabProvider = new ChromiumTabProvider(m_windowTracker, this);
     m_systemStatus = new SystemStatus(this);
@@ -149,28 +161,19 @@ QColor TopbarPanel::effectiveBackgroundColor() const
         return QColor(m_backgroundColor);
 
     // Match the light/dark substrate used by Dock's StyledBehindWindowBlur
-    // blendColor, while keeping the top bar's foreground readable.
+    // blendColor so both surfaces share the same colour and transparency.
     return materialThemeDark() ? QColor(10, 10, 10)
                                : QColor(235, 235, 235);
 }
 
 qreal TopbarPanel::effectiveOpacity() const
 {
+    // Follow the exact alpha Dock uses for its blendColor, so both surfaces
+    // become equally transparent when the system opacity slider changes.
+    // updateSystemOpacity() already clamps the value to the Dock range.
     if (m_syncDockAppearance && m_systemOpacityAvailable)
-        return mapDockOpacity(m_systemOpacity);
+        return m_systemOpacity;
     return m_opacity;
-}
-
-qreal TopbarPanel::mapDockOpacity(qreal opacity)
-{
-    // Dock exposes a 0.2..1.0 range through the appearance applet. Keep the
-    // Topbar above the same readability floor used by GlassSurface so white
-    // text remains legible over bright windows, while still following every
-    // change made to Dock's transparency slider.
-    const qreal normalized = qBound<qreal>(
-        0.0, (opacity - kMinDockOpacity) / (1.0 - kMinDockOpacity), 1.0);
-    return kReadableTopbarOpacity
-         + (1.0 - kReadableTopbarOpacity) * normalized;
 }
 
 void TopbarPanel::initAppearanceTracking()
@@ -184,6 +187,7 @@ void TopbarPanel::initAppearanceTracking()
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         updateSystemOpacity(-1.0);
+        updateAppearanceTheme(QString());
         return;
     }
 
@@ -195,35 +199,60 @@ void TopbarPanel::initAppearanceTracking()
     connect(watcher, &QDBusServiceWatcher::serviceRegistered, this,
             [this](const QString &) { refreshSystemAppearance(); });
     connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this,
-            [this](const QString &) { updateSystemOpacity(-1.0); });
+            [this](const QString &) {
+                updateSystemOpacity(-1.0);
+                updateAppearanceTheme(QString());
+            });
 
-    const bool connected = bus.connect(
+    const bool propertiesConnected = bus.connect(
         QString(), QString::fromLatin1(kAppearancePath),
         QString::fromLatin1(kDBusPropertiesInterface),
         QStringLiteral("PropertiesChanged"), QStringLiteral("sa{sv}as"),
         this, SLOT(onAppearancePropertiesChanged(QString,QVariantMap,QStringList)));
-    if (!connected)
-        qWarning() << "TopbarPanel: failed to watch Appearance opacity changes";
+    if (!propertiesConnected) {
+        qWarning() << "TopbarPanel: failed to watch Appearance property changes";
+    }
+
+    // Appearance1 also exposes a Changed(type, value) signal. Subscribe to it
+    // as a safety net so theme switches are noticed even if a property update
+    // is delayed or only announced through that signal.
+    bus.connect(
+        QString(), QString::fromLatin1(kAppearancePath),
+        QString::fromLatin1(kAppearanceInterface),
+        QStringLiteral("Changed"), QStringLiteral("ss"),
+        this, SLOT(onAppearanceChanged(QString,QString)));
 
     refreshSystemAppearance();
 }
 
 void TopbarPanel::refreshSystemAppearance()
 {
-    QDBusMessage request = QDBusMessage::createMethodCall(
-        QString::fromLatin1(kAppearanceService),
-        QString::fromLatin1(kAppearancePath),
-        QString::fromLatin1(kDBusPropertiesInterface),
-        QStringLiteral("Get"));
-    request << QString::fromLatin1(kAppearanceInterface) << QStringLiteral("Opacity");
-
-    const QDBusMessage reply = QDBusConnection::sessionBus().call(
-        request, QDBus::Block, 1000);
-    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
         updateSystemOpacity(-1.0);
+        updateAppearanceTheme(QString());
         return;
     }
-    updateSystemOpacity(dbusNumber(reply.arguments().constFirst()));
+
+    const auto readProperty = [&bus](const char *property) -> QVariant {
+        QDBusMessage request = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kAppearanceService),
+            QString::fromLatin1(kAppearancePath),
+            QString::fromLatin1(kDBusPropertiesInterface),
+            QStringLiteral("Get"));
+        request << QString::fromLatin1(kAppearanceInterface)
+                << QString::fromLatin1(property);
+        const QDBusMessage reply = bus.call(request, QDBus::Block, 1000);
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+            return QVariant();
+        return reply.arguments().constFirst();
+    };
+
+    const QVariant opacityReply = readProperty("Opacity");
+    updateSystemOpacity(opacityReply.isValid() ? dbusNumber(opacityReply) : -1.0);
+
+    const QVariant themeReply = readProperty("GlobalTheme");
+    updateAppearanceTheme(themeReply.isValid() ? dbusString(themeReply) : QString());
 }
 
 void TopbarPanel::updateSystemOpacity(qreal opacity)
@@ -245,16 +274,46 @@ void TopbarPanel::updateSystemOpacity(qreal opacity)
         Q_EMIT effectiveOpacityChanged();
 }
 
+void TopbarPanel::updateAppearanceTheme(const QString &themeName)
+{
+    const QString theme = themeName.trimmed();
+    const QString lower = theme.toLower();
+    const bool known = lower.endsWith(QLatin1String(".dark"))
+                    || lower.endsWith(QLatin1String(".light"))
+                    || lower.contains(QLatin1String("dark"))
+                    || lower.contains(QLatin1String("light"));
+    const bool dark = lower.contains(QLatin1String("dark"));
+
+    if (m_appearanceTheme == theme && m_appearanceThemeKnown == known
+        && m_appearanceDarkTheme == dark) {
+        return;
+    }
+
+    m_appearanceTheme = theme;
+    m_appearanceThemeKnown = known;
+    m_appearanceDarkTheme = dark;
+    refreshSystemTheme();
+}
+
 void TopbarPanel::refreshSystemTheme()
 {
-    auto *helper = DGuiApplicationHelper::instance();
-    if (!helper)
-        return;
+    bool known = false;
+    bool dark = false;
 
-    const auto type = helper->themeType();
-    const bool known = type == DGuiApplicationHelper::LightType
-                    || type == DGuiApplicationHelper::DarkType;
-    const bool dark = type == DGuiApplicationHelper::DarkType;
+    // Appearance1's GlobalTheme (for example "custom.light" / "custom.dark")
+    // is the authoritative desktop light/dark mode. DGuiApplicationHelper can
+    // stay on a stale value in long-lived or development instances, so prefer
+    // the explicit theme name and only fall back to DTK when it is ambiguous.
+    if (m_appearanceThemeKnown) {
+        known = true;
+        dark = m_appearanceDarkTheme;
+    } else if (auto *helper = DGuiApplicationHelper::instance()) {
+        const auto type = helper->themeType();
+        known = type == DGuiApplicationHelper::LightType
+             || type == DGuiApplicationHelper::DarkType;
+        dark = type == DGuiApplicationHelper::DarkType;
+    }
+
     if (m_systemThemeKnown == known && m_systemDarkTheme == dark)
         return;
 
@@ -275,11 +334,40 @@ void TopbarPanel::onAppearancePropertiesChanged(
         return;
 
     const QString opacityKey = QStringLiteral("Opacity");
+    const QString themeKey = QStringLiteral("GlobalTheme");
+    bool needsRefresh = false;
+
     if (changedProperties.contains(opacityKey)) {
         updateSystemOpacity(dbusNumber(changedProperties.value(opacityKey)));
     } else if (invalidatedProperties.contains(opacityKey)) {
-        refreshSystemAppearance();
+        needsRefresh = true;
     }
+
+    if (changedProperties.contains(themeKey)) {
+        updateAppearanceTheme(dbusString(changedProperties.value(themeKey)));
+    } else if (invalidatedProperties.contains(themeKey)) {
+        needsRefresh = true;
+    }
+
+    if (needsRefresh)
+        refreshSystemAppearance();
+}
+
+void TopbarPanel::onAppearanceChanged(const QString &type, const QString &value)
+{
+    Q_UNUSED(value)
+
+    const QString key = type.trimmed().toLower();
+    if (key != QLatin1String("theme")
+        && key != QLatin1String("globaltheme")
+        && key != QLatin1String("theme-auto")
+        && key != QLatin1String("opacity")) {
+        return;
+    }
+
+    // The exported properties can settle just after the Changed signal, so
+    // re-read them once the event loop has processed the change.
+    QTimer::singleShot(150, this, [this]() { refreshSystemAppearance(); });
 }
 
 bool TopbarPanel::configAvailable() const
